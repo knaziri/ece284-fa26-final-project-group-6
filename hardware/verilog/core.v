@@ -6,6 +6,9 @@ module core (clk, inst, ofifo_valid, D_xmem, sfp_out, reset);
   parameter psum_bw = 16;
   parameter col = 8;
   parameter row = 8;
+  parameter pipe_l0    = 0;  // Alpha 1 pipeline switches, see corelet.v
+  parameter pipe_mac   = 0;
+  parameter pipe_ofifo = 0;
 
   input  clk;
   input  reset;
@@ -37,7 +40,8 @@ module core (clk, inst, ofifo_valid, D_xmem, sfp_out, reset);
       .WEN(inst[31]),
       .A(inst[30:20]));
 
-  corelet #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row)) corelet_instance (
+  corelet #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row),
+            .pipe_l0(pipe_l0), .pipe_mac(pipe_mac), .pipe_ofifo(pipe_ofifo)) corelet_instance (
       .clk(clk),
       .reset(reset),
       .inst(inst),

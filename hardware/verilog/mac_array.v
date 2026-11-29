@@ -6,6 +6,7 @@ module mac_array (clk, reset, out_s, in_w, in_n, inst_w, valid);
   parameter psum_bw = 16;
   parameter col = 8;
   parameter row = 8;
+  parameter pipe = 0;  // Alpha 1: 1 = 2-stage MAC in every tile (valid is delayed to match)
 
   input  clk, reset;
   output [psum_bw*col-1:0] out_s;
@@ -24,11 +25,25 @@ module mac_array (clk, reset, out_s, in_w, in_n, inst_w, valid);
  
   assign out_s = temp[psum_bw*col*9-1:psum_bw*col*8];
   assign temp[psum_bw*col*1-1:psum_bw*col*0] = 0;
-  assign valid = valid_temp[row*col-1:row*col-8];
+
+  generate
+  if (pipe) begin : valid_pipe
+    // the bottom row's psum now appears one cycle after its execute flag
+    reg [col-1:0] valid_q;
+    always @ (posedge clk) begin
+      if (reset) valid_q <= 0;
+      else       valid_q <= valid_temp[row*col-1:row*col-8];
+    end
+    assign valid = valid_q;
+  end
+  else begin : valid_comb
+    assign valid = valid_temp[row*col-1:row*col-8];
+  end
+  endgenerate
 
   generate
   for (i=1; i < row+1 ; i=i+1) begin : row_num
-      mac_row #(.bw(bw), .psum_bw(psum_bw)) mac_row_instance (
+      mac_row #(.bw(bw), .psum_bw(psum_bw), .pipe(pipe)) mac_row_instance (
          .clk(clk),
          .reset(reset),
 	 .in_w(in_w[bw*i-1:bw*(i-1)]),

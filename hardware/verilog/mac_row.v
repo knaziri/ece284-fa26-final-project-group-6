@@ -5,6 +5,7 @@ module mac_row (clk, out_s, in_w, in_n, valid, inst_w, reset);
   parameter bw = 4;
   parameter psum_bw = 16;
   parameter col = 8;
+  parameter pipe = 0;  // Alpha 1: passed to every mac_tile
 
   input  clk, reset;
   output [psum_bw*col-1:0] out_s;
@@ -22,7 +23,7 @@ module mac_row (clk, out_s, in_w, in_n, valid, inst_w, reset);
   genvar i;
   generate
   for (i=1; i < col+1 ; i=i+1) begin : col_num
-      mac_tile #(.bw(bw), .psum_bw(psum_bw)) mac_tile_instance (
+      mac_tile #(.bw(bw), .psum_bw(psum_bw), .pipe(pipe)) mac_tile_instance (
          .clk(clk),
          .reset(reset),
          .in_w(temp[bw*i-1:bw*(i-1)]),

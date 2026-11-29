@@ -11,7 +11,7 @@
 //   [19]    CEN_xmem  [18] WEN_xmem  [17:7]  A_xmem
 //   [6]     ofifo_rd
 //   [5]     ififo_wr  (unused in WS: weights come from the west through L0)
-//   [4]     ififo_rd  (unused in WS)
+//   [4]     skip_en   (Alpha 2 when zero_skip=1: gate all-zero vectors out of L0; 0 = vanilla)
 //   [3]     l0_rd     [2] l0_wr
 //   [1]     execute   [0] load (kernel loading)
 module corelet (clk, reset, inst, l0_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
@@ -26,6 +26,10 @@ module corelet (clk, reset, inst, l0_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
   parameter pipe_mac   = 0;  // 1: register between multiplier and adder in every MAC tile
   parameter pipe_ofifo = 0;  // 1: register between the array south output and the OFIFO
 
+  // Alpha 2 (sparsity), see hardware/Alpha2-Sparsity.md. All 0 = vanilla design.
+  parameter zero_gate  = 0;  // 1: PE zero-operand isolation + gated p_q + adder bypass
+  parameter zero_skip  = 0;  // 1: hardware all-zero activation vector detector + L0 write gate
+
   input  clk;
   input  reset;
   input  [35:0] inst;
@@ -39,10 +43,45 @@ module corelet (clk, reset, inst, l0_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
   wire sfu_wb    = inst[34];
   wire acc       = inst[33];
   wire ofifo_rd  = inst[6];
+  wire skip_en   = inst[4];
   wire l0_rd     = inst[3];
   wire l0_wr     = inst[2];
   wire execute   = inst[1];
   wire load      = inst[0];
+
+  // Alpha 2: hardware all-zero activation vector detector, L0 write gate, and
+  // non-zero bitmap / counters (only synthesized when zero_skip == 1).
+  wire l0_wr_eff;
+
+  generate
+  if (zero_skip) begin : zero_skip_unit
+    wire l0_in_zero = (l0_in == {row*bw{1'b0}});
+    reg [5:0]  scan_idx_q;
+    reg [63:0] nz_bitmap_q;
+    reg [6:0]  nz_count_q;
+    reg [6:0]  skip_count_q;
+
+    assign l0_wr_eff = (skip_en && l0_in_zero) ? 1'b0 : l0_wr;
+
+    always @ (posedge clk) begin
+      if (reset) begin
+        scan_idx_q   <= 6'd0;
+        nz_bitmap_q  <= 64'd0;
+        nz_count_q   <= 7'd0;
+        skip_count_q <= 7'd0;
+      end
+      else if (skip_en && l0_wr) begin
+        nz_bitmap_q[scan_idx_q] <= ~l0_in_zero;
+        scan_idx_q              <= scan_idx_q + 6'd1;
+        if (l0_in_zero) skip_count_q <= skip_count_q + 7'd1;
+        else            nz_count_q   <= nz_count_q   + 7'd1;
+      end
+    end
+  end
+  else begin : no_zero_skip
+    assign l0_wr_eff = l0_wr;
+  end
+  endgenerate
 
   wire [row*bw-1:0] l0_out;
   wire l0_full, l0_ready;
@@ -105,12 +144,13 @@ module corelet (clk, reset, inst, l0_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
       .in(l0_in),
       .out(l0_out),
       .rd(l0_rd),
-      .wr(l0_wr),
+      .wr(l0_wr_eff),
       .o_full(l0_full),
       .reset(reset),
       .o_ready(l0_ready));
 
-  mac_array #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row), .pipe(pipe_mac)) mac_array_instance (
+  mac_array #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row),
+              .pipe(pipe_mac), .zero_gate(zero_gate)) mac_array_instance (
       .clk(clk),
       .reset(reset),
       .out_s(array_out),

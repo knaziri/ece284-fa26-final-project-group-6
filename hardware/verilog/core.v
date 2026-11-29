@@ -9,6 +9,8 @@ module core (clk, inst, ofifo_valid, D_xmem, sfp_out, reset);
   parameter pipe_l0    = 0;  // Alpha 1 pipeline switches, see corelet.v
   parameter pipe_mac   = 0;
   parameter pipe_ofifo = 0;
+  parameter zero_gate  = 0;  // Alpha 2 sparsity switches, see corelet.v
+  parameter zero_skip  = 0;
 
   input  clk;
   input  reset;
@@ -41,7 +43,8 @@ module core (clk, inst, ofifo_valid, D_xmem, sfp_out, reset);
       .A(inst[30:20]));
 
   corelet #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row),
-            .pipe_l0(pipe_l0), .pipe_mac(pipe_mac), .pipe_ofifo(pipe_ofifo)) corelet_instance (
+            .pipe_l0(pipe_l0), .pipe_mac(pipe_mac), .pipe_ofifo(pipe_ofifo),
+            .zero_gate(zero_gate), .zero_skip(zero_skip)) corelet_instance (
       .clk(clk),
       .reset(reset),
       .inst(inst),

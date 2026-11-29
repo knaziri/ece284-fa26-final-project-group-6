@@ -6,7 +6,8 @@ module mac_array (clk, reset, out_s, in_w, in_n, inst_w, valid);
   parameter psum_bw = 16;
   parameter col = 8;
   parameter row = 8;
-  parameter pipe = 0;  // Alpha 1: 1 = 2-stage MAC in every tile (valid is delayed to match)
+  parameter pipe = 0;      // Alpha 1: 1 = 2-stage MAC in every tile (valid is delayed to match)
+  parameter zero_gate = 0; // Alpha 2: 1 = PE zero-operand gating/isolation in every tile
 
   input  clk, reset;
   output [psum_bw*col-1:0] out_s;
@@ -43,7 +44,7 @@ module mac_array (clk, reset, out_s, in_w, in_n, inst_w, valid);
 
   generate
   for (i=1; i < row+1 ; i=i+1) begin : row_num
-      mac_row #(.bw(bw), .psum_bw(psum_bw), .pipe(pipe)) mac_row_instance (
+      mac_row #(.bw(bw), .psum_bw(psum_bw), .pipe(pipe), .zero_gate(zero_gate)) mac_row_instance (
          .clk(clk),
          .reset(reset),
 	 .in_w(in_w[bw*i-1:bw*(i-1)]),

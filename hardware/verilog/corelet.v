@@ -21,6 +21,11 @@ module corelet (clk, reset, inst, l0_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
   parameter col = 8;
   parameter row = 8;
 
+  // Alpha 1 (pipelining), see hardware/Alpha1-Pipelining.md. All 0 = vanilla design.
+  parameter pipe_l0    = 0;  // 1: register between the L0 read mux and the array west input
+  parameter pipe_mac   = 0;  // 1: register between multiplier and adder in every MAC tile
+  parameter pipe_ofifo = 0;  // 1: register between the array south output and the OFIFO
+
   input  clk;
   input  reset;
   input  [35:0] inst;
@@ -45,6 +50,50 @@ module corelet (clk, reset, inst, l0_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
   wire [psum_bw*col-1:0] array_out;
   wire [col-1:0] array_valid;
 
+  // L0 -> array (data and its load/execute flags move together)
+  wire [row*bw-1:0] array_in_w;
+  wire [1:0] array_inst_w;
+
+  generate
+  if (pipe_l0) begin : l0_pipe
+    reg [row*bw-1:0] l0_out_q;
+    reg [1:0] inst_w_q;
+    always @ (posedge clk) begin
+      l0_out_q <= l0_out;
+      if (reset) inst_w_q <= 2'b00;
+      else       inst_w_q <= {execute, load};
+    end
+    assign array_in_w   = l0_out_q;
+    assign array_inst_w = inst_w_q;
+  end
+  else begin : l0_comb
+    assign array_in_w   = l0_out;
+    assign array_inst_w = {execute, load};
+  end
+  endgenerate
+
+  // array -> OFIFO (psum and its per-column write enable move together)
+  wire [psum_bw*col-1:0] ofifo_in;
+  wire [col-1:0] ofifo_wr;
+
+  generate
+  if (pipe_ofifo) begin : ofifo_pipe
+    reg [psum_bw*col-1:0] array_out_q;
+    reg [col-1:0] array_valid_q;
+    always @ (posedge clk) begin
+      array_out_q <= array_out;
+      if (reset) array_valid_q <= {col{1'b0}};
+      else       array_valid_q <= array_valid;
+    end
+    assign ofifo_in = array_out_q;
+    assign ofifo_wr = array_valid_q;
+  end
+  else begin : ofifo_comb
+    assign ofifo_in = array_out;
+    assign ofifo_wr = array_valid;
+  end
+  endgenerate
+
   wire [psum_bw*col-1:0] ofifo_out;
   wire ofifo_full, ofifo_ready;
 
@@ -61,21 +110,21 @@ module corelet (clk, reset, inst, l0_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
       .reset(reset),
       .o_ready(l0_ready));
 
-  mac_array #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row)) mac_array_instance (
+  mac_array #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row), .pipe(pipe_mac)) mac_array_instance (
       .clk(clk),
       .reset(reset),
       .out_s(array_out),
-      .in_w(l0_out),
+      .in_w(array_in_w),
       .in_n({psum_bw*col{1'b0}}),
-      .inst_w({execute, load}),
+      .inst_w(array_inst_w),
       .valid(array_valid));
 
   ofifo #(.col(col), .bw(psum_bw)) ofifo_instance (
       .clk(clk),
-      .in(array_out),
+      .in(ofifo_in),
       .out(ofifo_out),
       .rd(ofifo_rd),
-      .wr(array_valid),
+      .wr(ofifo_wr),
       .o_full(ofifo_full),
       .reset(reset),
       .o_ready(ofifo_ready),

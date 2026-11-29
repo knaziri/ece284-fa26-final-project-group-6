@@ -1,5 +1,5 @@
 Timing Analyzer report for corelet
-Thu Nov 26 15:23:11 2026
+Sun Nov 29 10:56:56 2026
 Quartus Prime Version 19.1.0 Build 670 09/22/2019 SJ Lite Edition
 
 
@@ -100,15 +100,15 @@ https://fpgasoftware.intel.com/eula.
 ; Number detected on machine ; 16          ;
 ; Maximum allowed            ; 16          ;
 ;                            ;             ;
-; Average used               ; 1.94        ;
+; Average used               ; 1.90        ;
 ; Maximum used               ; 16          ;
 ;                            ;             ;
 ; Usage by Processor         ; % Time Used ;
 ;     Processor 1            ; 100.0%      ;
-;     Processor 2            ;  15.6%      ;
-;     Processor 3            ;   7.0%      ;
-;     Processor 4            ;   6.6%      ;
-;     Processors 5-16        ;   5.4%      ;
+;     Processor 2            ;  16.2%      ;
+;     Processor 3            ;   6.7%      ;
+;     Processor 4            ;   6.3%      ;
+;     Processors 5-16        ;   5.1%      ;
 +----------------------------+-------------+
 
 
@@ -117,7 +117,7 @@ https://fpgasoftware.intel.com/eula.
 +---------------+--------+--------------------------+
 ; SDC File Path ; Status ; Read at                  ;
 +---------------+--------+--------------------------+
-; corelet.sdc   ; OK     ; Thu Nov 26 15:23:09 2026 ;
+; corelet.sdc   ; OK     ; Sun Nov 29 10:56:53 2026 ;
 +---------------+--------+--------------------------+
 
 
@@ -744,8 +744,8 @@ No paths to report.
 ; 4.370 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|b_q[0] ; ofifo:ofifo_instance|fifo_depth64:col_num[0].fifo_instance|q59[14]                                            ; clk          ; clk         ; 8.000        ; 0.090      ; 3.708      ;
 ; 4.370 ; l0:l0_instance|fifo_depth64:row_num[7].fifo_instance|rd_ptr[2]                                                ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|b_q[0] ; clk          ; clk         ; 8.000        ; -0.081     ; 3.537      ;
 ; 4.370 ; l0:l0_instance|fifo_depth64:row_num[7].fifo_instance|rd_ptr[2]                                                ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[0] ; clk          ; clk         ; 8.000        ; -0.081     ; 3.537      ;
-; 4.371 ; l0:l0_instance|fifo_depth64:row_num[7].fifo_instance|rd_ptr[1]                                                ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[3] ; clk          ; clk         ; 8.000        ; -0.081     ; 3.536      ;
 ; 4.371 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[8].mac_tile_instance|a_q[2] ; ofifo:ofifo_instance|fifo_depth64:col_num[7].fifo_instance|q10[15]                                            ; clk          ; clk         ; 8.000        ; 0.107      ; 3.724      ;
+; 4.371 ; l0:l0_instance|fifo_depth64:row_num[7].fifo_instance|rd_ptr[1]                                                ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[3] ; clk          ; clk         ; 8.000        ; -0.081     ; 3.536      ;
 ; 4.375 ; l0:l0_instance|fifo_depth64:row_num[7].fifo_instance|q37[2]                                                   ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[2] ; clk          ; clk         ; 8.000        ; -0.084     ; 3.529      ;
 ; 4.375 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[2] ; ofifo:ofifo_instance|fifo_depth64:col_num[0].fifo_instance|q59[14]                                            ; clk          ; clk         ; 8.000        ; 0.090      ; 3.703      ;
 ; 4.376 ; l0:l0_instance|fifo_depth64:row_num[7].fifo_instance|rd_ptr[4]                                                ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[2] ; clk          ; clk         ; 8.000        ; -0.081     ; 3.531      ;
@@ -807,17 +807,17 @@ No paths to report.
 ; 4.417 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[3] ; ofifo:ofifo_instance|fifo_depth64:col_num[0].fifo_instance|q10[14]                                            ; clk          ; clk         ; 8.000        ; 0.105      ; 3.676      ;
 ; 4.418 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[6].mac_tile_instance|b_q[0] ; ofifo:ofifo_instance|fifo_depth64:col_num[5].fifo_instance|q0[14]                                             ; clk          ; clk         ; 8.000        ; 0.101      ; 3.671      ;
 ; 4.419 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[6].mac_tile_instance|b_q[1] ; ofifo:ofifo_instance|fifo_depth64:col_num[5].fifo_instance|q26[15]                                            ; clk          ; clk         ; 8.000        ; 0.115      ; 3.684      ;
+; 4.420 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[8].mac_tile_instance|b_q[0] ; ofifo:ofifo_instance|fifo_depth64:col_num[7].fifo_instance|q56[15]                                            ; clk          ; clk         ; 8.000        ; 0.094      ; 3.662      ;
 ; 4.420 ; l0:l0_instance|fifo_depth64:row_num[7].fifo_instance|q58[0]                                                   ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|b_q[0] ; clk          ; clk         ; 8.000        ; -0.074     ; 3.494      ;
 ; 4.420 ; l0:l0_instance|fifo_depth64:row_num[7].fifo_instance|q58[0]                                                   ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[0] ; clk          ; clk         ; 8.000        ; -0.074     ; 3.494      ;
 ; 4.420 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[2] ; ofifo:ofifo_instance|fifo_depth64:col_num[0].fifo_instance|q9[14]                                             ; clk          ; clk         ; 8.000        ; 0.118      ; 3.686      ;
-; 4.420 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[8].mac_tile_instance|b_q[0] ; ofifo:ofifo_instance|fifo_depth64:col_num[7].fifo_instance|q56[15]                                            ; clk          ; clk         ; 8.000        ; 0.094      ; 3.662      ;
 ; 4.421 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[6].mac_tile_instance|a_q[2] ; ofifo:ofifo_instance|fifo_depth64:col_num[5].fifo_instance|q2[14]                                             ; clk          ; clk         ; 8.000        ; 0.114      ; 3.681      ;
 ; 4.421 ; l0:l0_instance|fifo_depth64:row_num[2].fifo_instance|rd_ptr[0]                                                ; mac_array:mac_array_instance|mac_row:row_num[3].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|b_q[1] ; clk          ; clk         ; 8.000        ; -0.028     ; 3.539      ;
+; 4.422 ; l0:l0_instance|fifo_depth64:row_num[2].fifo_instance|rd_ptr[0]                                                ; mac_array:mac_array_instance|mac_row:row_num[3].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[1] ; clk          ; clk         ; 8.000        ; -0.028     ; 3.538      ;
 ; 4.422 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[4].mac_tile_instance|a_q[2] ; ofifo:ofifo_instance|fifo_depth64:col_num[3].fifo_instance|q46[13]                                            ; clk          ; clk         ; 8.000        ; 0.111      ; 3.677      ;
 ; 4.422 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|b_q[0] ; ofifo:ofifo_instance|fifo_depth64:col_num[0].fifo_instance|q2[13]                                             ; clk          ; clk         ; 8.000        ; 0.080      ; 3.646      ;
 ; 4.422 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[2].mac_tile_instance|a_q[3] ; ofifo:ofifo_instance|fifo_depth64:col_num[1].fifo_instance|q47[15]                                            ; clk          ; clk         ; 8.000        ; 0.148      ; 3.714      ;
 ; 4.422 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[4].mac_tile_instance|b_q[0] ; ofifo:ofifo_instance|fifo_depth64:col_num[3].fifo_instance|q62[13]                                            ; clk          ; clk         ; 8.000        ; 0.098      ; 3.664      ;
-; 4.422 ; l0:l0_instance|fifo_depth64:row_num[2].fifo_instance|rd_ptr[0]                                                ; mac_array:mac_array_instance|mac_row:row_num[3].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[1] ; clk          ; clk         ; 8.000        ; -0.028     ; 3.538      ;
 ; 4.424 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[6].mac_tile_instance|b_q[0] ; ofifo:ofifo_instance|fifo_depth64:col_num[5].fifo_instance|q2[14]                                             ; clk          ; clk         ; 8.000        ; 0.114      ; 3.678      ;
 ; 4.424 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[8].mac_tile_instance|b_q[0] ; ofifo:ofifo_instance|fifo_depth64:col_num[7].fifo_instance|q8[13]                                             ; clk          ; clk         ; 8.000        ; 0.090      ; 3.654      ;
 ; 4.425 ; mac_array:mac_array_instance|mac_row:row_num[8].mac_row_instance|mac_tile:col_num[1].mac_tile_instance|a_q[3] ; ofifo:ofifo_instance|fifo_depth64:col_num[0].fifo_instance|q25[14]                                            ; clk          ; clk         ; 8.000        ; 0.109      ; 3.672      ;
@@ -3173,7 +3173,7 @@ No non-DPA dedicated SERDES Receiver circuitry present in device or used in desi
 Info: *******************************************************************
 Info: Running Quartus Prime Timing Analyzer
     Info: Version 19.1.0 Build 670 09/22/2019 SJ Lite Edition
-    Info: Processing started: Thu Nov 26 15:23:07 2026
+    Info: Processing started: Sun Nov 29 10:56:52 2026
 Info: Command: quartus_sta corelet -c corelet
 Info: qsta_default_script.tcl version: #1
 Info (20030): Parallel compilation is enabled and will use 16 of the 16 processors detected
@@ -3235,8 +3235,8 @@ Info (332146): Worst-case minimum pulse width slack is 3.456
 Info (332102): Design is not fully constrained for setup requirements
 Info (332102): Design is not fully constrained for hold requirements
 Info: Quartus Prime Timing Analyzer was successful. 0 errors, 0 warnings
-    Info: Peak virtual memory: 5194 megabytes
-    Info: Processing ended: Thu Nov 26 15:23:11 2026
+    Info: Peak virtual memory: 5201 megabytes
+    Info: Processing ended: Sun Nov 29 10:56:56 2026
     Info: Elapsed time: 00:00:04
     Info: Total CPU time (on all processors): 00:00:05
 

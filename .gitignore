@@ -24,3 +24,8 @@ hardware/quartus*/output_files/*.map.rpt
 hardware/compiled
 hardware/*.vcd
 hardware/*.vvp
+
+# Alpha 3: dataset copy and checkpoints (not committed)
+alpha3/software/data/
+alpha3/software/result/
+alpha3/hardware/runs/

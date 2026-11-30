@@ -58,7 +58,5 @@ saturates, Yi = Y0 + W×ΔXi reproduces the full 8-bit reference bit-for-bit (`e
 frame, `y0_exact_vs_full_ref: true`). MSE is therefore 0 and SQNR is infinite (reported as
 `Infinity` in `summary.json`).
 
-The margin is comfortable, not a coincidence of these exact frames: per-frame `delta_std` is ≈2.9
-and `delta_zero_frac` is ≈0.22–0.24 (`out/summary.json`), i.e. most deltas are near zero and well
-within ±7. Frames with faster motion could exceed ±7 and begin to saturate; here they do not, so
-the differential path costs nothing in accuracy for this clip.
+The deltas reach ±7, the edge of the signed 4-bit range, so this clip uses the full range without
+clipping. Frames with faster motion would exceed it and saturate, adding error to Yi.

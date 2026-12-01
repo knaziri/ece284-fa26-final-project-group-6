@@ -45,16 +45,25 @@ produced by exact integer arithmetic in `gen_tiled.py`.
 
 ## Two findings for the report
 
-**1. Cost scales linearly with tiles, dominated by weight reload.** Total cycles fit
+**1. Cost scales linearly with tiles, and array dataflow — not weight reload — dominates each run.**
+Total cycles fit
 
 ```
 total ≈ 254 + 218 · (To · Ti · 9)      (±1.5% across all six configs)
 ```
 
-Because the array is **weight-stationary**, every `(ot, it, kij)` reloads the 8×8 weights — `To·Ti·9`
-reloads in all. That reload is the dominant per-run cost (~218 cycles/run). An output-stationary mode
-or weight reuse across input tiles would cut it: this is exactly the "WS↔OS reconfiguration" trade-off,
-quantified here.
+Each `(ot, it, kij)` array run is ~218 cycles. Counted from `core_tiled_tb.v`:
+
+| Per-run stage | Cycles | Share |
+|---|---|---|
+| reset + weight XMEM write + weight XMEM→L0 + kernel load into PEs | ~50 | ~23% |
+| activation XMEM→L0 + execute + array drain + OFIFO→PMEM | ~133 | ~61% |
+| SFU fold + per-tile overhead (amortized) | ~35 | ~16% |
+
+So the dominant per-run cost is **streaming activations through the array and draining the psums to
+PMEM (~61%)**, not the weight reload (~23%). The array is weight-stationary, so every run still reloads
+the 8×8 weights (`To·Ti·9` reloads in all); an output-stationary mode or weight reuse across input tiles
+would remove that ~23% group, but the activation dataflow would remain — a concrete WS↔OS trade-off.
 
 **2. Tiling stresses the accumulator width.** Per-input-tile scratch psums always fit 16 bits (≤ ~840),
 but the cross-tile accumulator grows with `Ti`. The worst case is `7·15·8·9·Ti = 7560·Ti`, which exceeds

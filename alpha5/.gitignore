@@ -1,0 +1,8 @@
+# generated / downloaded artifacts (all regenerable)
+hardware/runs/
+hardware/sim/*.vvp
+hardware/sim/*.vcd
+software/acts/
+software/data/
+software/result/
+**/__pycache__/

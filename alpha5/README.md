@@ -2,13 +2,12 @@
 
 At the poster session the professor pointed at the 8×8 array and asked (paraphrased): what happens
 when sparsity is *finer than a whole 8-channel vector* — say two vertically adjacent zero entries in
-one column and two in the next — and **how is memory handled for the rest**? He called it a hard
-question. Alpha 5 is a direct, honest answer: a **real RTL activation decompressor** that stores each
-activation vector as only its non-zero **2-channel groups** plus a tiny bitmap, and rebuilds the exact
-vector in hardware before L0. On real `features[27]` activations it cuts the activation memory footprint
-and XMEM read traffic in half, bit-exact, with **zero changes to any existing file** — `corelet.v` and
-every array/FIFO/SRAM module are reused unmodified; the new work is one decompressor module plus a thin
-core wrapper.
+one column and two in the next — and **how is memory handled for the rest**? Alpha 5 is a direct answer:
+a **synthesizable activation decompressor** that stores each real activation vector as only its non-zero
+**2-channel groups** plus a tiny bitmap, generates the padding border from address logic, and rebuilds
+the exact vector in hardware before L0 — **one vector per cycle, bit-exact, with zero changes to any
+existing file** (`corelet.v` and every array/FIFO/SRAM module are reused unmodified; the new work is one
+decompressor module plus a thin core wrapper).
 
 ## The question, honestly: what a weight-stationary array can and cannot skip
 
@@ -17,150 +16,130 @@ Array mapping: **row = input channel, column = output channel, each PE holds a w
 
 1. **Weights (the literal picture).** Scattered zero PEs that differ column-to-column are *weight*
    sparsity. A weight-stationary array can only **gate** them (Alpha 2's `zero_gate` already does — a
-   power saving, no cycles), because the array shape is fixed and weights are stationary. There is no
-   cycle or geometry win to be had here.
-2. **Activations (the memory angle).** Within one 8-channel activation vector, only some channel groups
-   are zero. This is the Alpha 2/3 lineage and the one with a real payoff — on the *memory* side.
+   power saving, no cycles); the array shape is fixed, so there is no cycle or geometry win.
+2. **Activations (the memory angle).** Within one 8-channel activation vector only some channel groups
+   are zero. This is the Alpha 2/3 lineage and the one with a payoff on the *memory* side.
 
 **What a WS array fundamentally cannot do:** turn sub-vector activation sparsity into fewer *array*
-cycles. All 8 input channels of a spatial position enter the array in **one shared time-step**; you
-cannot present "6 of 8 rows" in a cycle. So partial-channel zeros never shorten the array. Alpha 2
-already removes the only cycle win available (skipping a vector when *all* 8 channels are zero).
+cycles — all 8 input channels of a position enter in one shared time-step. So Alpha 5 is a **memory /
+SRAM-traffic** optimization, not a cycle one; Alpha 1/2/3 own the cycle/compute side.
 
-**What it can do — the professor's "memory for the rest":** store the activations **compressed** and
-decompress them in hardware just before L0. The compression tracks sparsity at a **2-channel** grain
-(his "two adjacent entries"), so it shrinks memory and SRAM traffic with the sub-vector sparsity that
-the array itself cannot exploit. That is exactly Alpha 5.
+## Compressed memory format (grp = 2), padding excluded
 
-## Compressed memory format (grp = 2)
-
-Each spatial vector is 8 channels × 4 bits = one 32-bit word, split into `NG = 4` groups of `grp = 2`
-channels (`GW = 8` bits each). A vector keeps a 4-bit **non-zero-group bitmap** and only the data of its
-non-zero groups. Two word-aligned streams live in the (reused) 32-bit activation SRAM:
+`features[27]` is a 4×4 map padded to 6×6, i.e. **16 real positions and a 20-position zero border**. A
+real design does not store the border — it generates it from address logic — so Alpha 5 does the same:
+the decompressor emits a zero vector for every padding `(r,c)` with no mask and no stored data, and only
+the 16 interior positions carry a mask + data. Each real vector is 8 channels × 4 bits = one 32-bit word
+split into `NG = 4` groups of `grp = 2` channels (`GW = 8` bits). Two word-aligned streams live in the
+(reused) 32-bit activation SRAM:
 
 ```
- uncompressed (vanilla): every vector is one stored word, zeros included
-   word = [ g3=ch7,ch6 | g2=ch5,ch4 | g1=ch3,ch2 | g0=ch1,ch0 ]            32 b, always
+ real position -> 4-bit non-zero-group bitmap + only its non-zero 8-bit groups
+   vector with groups {0,3} non-zero  ->  mask = 1001 ,  data = g0(8b), g3(8b)
 
- compressed (Alpha 5): bitmap + only the non-zero groups
-   vector with groups {0,3} non-zero  ->  mask=1001 ,  data = g0(8b), g3(8b)
-
-   mask stream :  8 masks / 32-bit word   | m0 m1 m2 m3 m4 m5 m6 m7 | m8 ... |
-   data stream :  4 groups / 32-bit word  | g  g  g  g | g  g  g  g | ...    |   (non-zero groups only)
+   mask stream :  8 masks / 32-bit word   (16 real positions -> 2 words)
+   data stream :  4 groups / 32-bit word  (non-zero groups only)
 ```
 
-`act_decompressor.v` walks the masks; for each set group it pulls the next data group and places it at
-its channels, filling the rest with zeros, and emits the **bit-identical** 32-bit vector with an L0
-write strobe. Because L0 and the array see exactly the vanilla vectors, every psum is **bit-exact**. The
-decompressor keeps only two one-word buffers (O(1) state), so it is cheap and scales to any layer.
+`act_decompressor.v` walks `(r,c)`: padding → zero vector; real → it pops `popcount(mask)` groups from a
+two-word data buffer and a small mux places them into the set slots, filling the rest with zeros. It
+emits **one reconstructed vector per cycle** (masks preload while the leading padding emits; the data
+buffer is topped up by one pipelined SRAM read per cycle), so the feed is no slower than the vanilla
+XMEM→L0 stage. Output is bit-identical to the uncompressed activation, so every psum is bit-exact.
+`core_a5.v` splices it into the XMEM→L0 path; with `act_decomp = 0` it is byte-for-byte the vanilla
+`core.v` (verified).
 
-`core_a5.v` splices the decompressor into the XMEM→L0 path of the Part 1 core. With `act_decomp = 0`
-it is byte-for-byte the vanilla `core.v` (verified); with `act_decomp = 1`, pulsing `a5_start` makes the
-decompressor drive the XMEM reads and feed L0.
+## Results on real `features[27]` activations
 
-## What it saves (and what it costs)
+Measured by `hardware/run_images.py` on **8 real CIFAR-10 test images** (activations dumped from the
+squeezed checkpoint, `best_prec 92.15%`), **all bit-exact, 0 errors**. Baselines: *vanilla* stores all 36
+vectors including the zero border; *padding-free* stores only the 16 interior vectors (border from
+address logic) — the fair baseline a real design uses; *Alpha 2* already skips the padding/zero vectors
+on **reads** but still stores the full 36.
 
-Measured by `hardware/run_images.py` on **8 real CIFAR-10 test images** (features[27] activations dumped
-from the squeezed checkpoint, `best_prec 92.15%`), `grp = 2`, **all bit-exact, 0 errors**:
+**Group-zero fraction over the 16 real positions only** (mean over 8 images) — padding excluded:
 
-| Metric (per layer, mean over 8 images) | Vanilla | Alpha 5 (grp 2) | Change |
-|---|---:|---:|---:|
-| Activation storage (32-bit words) | 36 | **17.9** | **−50.3%** |
-| Activation storage (bits) | 1152 | **572** | **−50.3%** |
-| XMEM reads for the activation feed (per kij) | 36 | **17.9** | **−50.3%** |
-| Non-zero 2-channel groups (of 144) | 144 | **50** | 65% are zero |
-| Array execute + psum/ReLU result | baseline | **identical** | **bit-exact** |
-| Activation-feed cycles (per layer, 9 kij) | 342 | 1148 | +806 (see below) |
+| grp | real group-zero | note |
+|---|---:|---|
+| 1 (per channel) | 45.7% | catches scattered element zeros, but 8 mask bits/position |
+| 2 (the "two adjacent" grain) | **22.1%** | the granularity the group-lasso below targets |
+| 4 | 3.1% | a 4-channel group is almost never fully zero |
 
-**The honest cost:** the reference decompressor is *serial* — it places one group and does one SRAM read
-per cycle — so the XMEM→L0 **feed stage** takes longer even though it issues half as many SRAM reads.
-This is controller overhead in the feed stage only; it never touches the array's critical path, the
-decoder has O(1) state, and in a pipelined controller the feed overlaps the previous kij's
-execute/drain/SFU. The contribution is a **memory + SRAM-traffic** optimization (the professor's
-question), not a cycle optimization — Alpha 1/2/3 already own the cycle/compute side.
+**Activation storage (32-bit words), mean over 8 images:**
 
-### Group size is a knob; grp = 2 is the memory sweet spot
-
-Mean over the same 8 real images (all bit-exact):
-
-| grp | 2-ch/1-ch/4-ch group-zero | stored words (of 36) | memory saving | feed cycles |
+| | vanilla | padding-free | Alpha 2 (store / read) | Alpha 5 grp 1 / 2 / 4 |
 |---|---:|---:|---:|---:|
-| 1 (per channel) | 75.9% | 18.2 | 49.4% | 1334 |
-| **2 (the professor's "two adjacent")** | **65.4%** | **17.9** | **50.3%** | 1148 |
-| 4 | 56.9% | 18.5 | 48.6% | 994 |
+| words stored | 36 | 16 | 36 / — | **13.2 / 14.9 / 16.5** |
+| words read per kij | 36 | 16 | — / 16 | 13.2 / 14.9 / 16.5 |
+| saving vs **vanilla** | — | 56% | — | 63% / 59% / 54% |
+| saving vs **padding-free** | — | — | — | **+17% / +7% / −3%** |
+| feed cycles (9 kij) | 342 | — | — | **342 (= vanilla)** at every grp |
 
-Finer groups (grp 1) catch more zeros but pay a bigger bitmap; coarser groups (grp 4) need fewer control
-cycles but a group is zero less often. **grp = 2 minimizes the stored footprint** — the professor's
-"two vertically adjacent entries" is, empirically, the best granularity for this layer.
+**Reading these numbers honestly.** Against a real **padding-free** baseline the saving on the *current*
+(non-retrained) model is small: **+17% at grp 1, +7% at grp 2, and grp 4 is actually larger** than
+padding-free because a 4-channel group is essentially never all-zero and the bitmap is pure overhead. The
+large "−50%+" looking figures are only against vanilla, i.e. they come almost entirely from **not storing
+the padding border**, which a real design would not store anyway. Alpha 5's distinctive property is that
+it is the only option that compresses *storage* below padding-free (Alpha 2 shrinks reads but still
+stores 36), and it does so at **no extra feed cycles** (one vector per cycle). Array compute is bit-exact
+and unchanged.
 
-Per-image footprint (grp 2): non-zero groups range 37–60 / 144 and stored words 15–20 / 36, tracking each
-image's activation sparsity (44–97 of 128 real activations non-zero).
-
-## Verification
-
-- **Bit-exact, 0 errors** on all 8 real test images at `grp ∈ {1, 2, 4}` (`run_images.py`): the raw psum
-  SRAM (324 words), the 16 SFU outputs, and the stored ReLU outputs all match the exact-integer golden.
-- **Decompressor unit test** (`sim/decomp_tb.v`): all 36 vectors reconstructed bit-exact from the
-  compressed streams, on both synthetic and real stimulus.
-- **`act_decomp = 0` ≡ vanilla**: `./run_a5.sh bypass` feeds uncompressed activations through `core_a5`
-  and reproduces the Part 1 golden exactly — the wrapper changes nothing when disabled.
-- **Regressions all pass, unchanged** (Alpha 5 adds only new files): `hardware/core_tb.v`, Alpha 1
-  (`tb/alpha1_cfg.v`), Alpha 2 (`tb/core_alpha2_tb.v`), Alpha 4 (`run_tiled.sh` 8×8/16×16/20×12/32×32),
-  and the Part 2 regression (`part2/.../run_part1_regression.sh`).
-
-## Fine-grained group-lasso (software side)
-
-`software/finetune_gl2.py` extends Alpha 3's group-lasso to a `--grp`-channel group penalty
-(`sum_pos sum_group ‖x[:, group, pos]‖₂`); `--grp 8` reproduces the Alpha 3 penalty exactly, `--grp 2`
-drives *2-channel* groups to zero, which directly shrinks the compressed footprint above. The training
-harness (data, model, eval) is reused from `alpha3/software` unmodified, and it writes a checkpoint in
-the squeeze format so `dump_acts.py --ckpt <ckpt>` + `run_images.py` measure the resulting footprint and
-accuracy with the same flow used above.
-
-> **Status.** Per the agreed split, the RTL and the bit-exact memory results above are complete and
-> measured here. The group-lasso *accuracy vs. footprint* sweep (keeping accuracy ≥ 90%, and the run on
-> the Alpha 3 group-8 model) requires GPU training and is produced with `finetune_gl2.py` on the training
-> machine; drop its `acc` / `group_zero_frac` rows into the table below when available:
+> **The real-data saving depends on the grp-2 group-lasso model, which is pending.** On the baseline
+> model only 22.1% of 2-channel groups are zero, so grp-2 compression barely beats padding-free. The win
+> grows only when training concentrates the sparsity into whole 2-channel groups. `software/finetune_gl2.py`
+> extends Alpha 3's group-lasso to a 2-channel-group penalty for exactly this; running it (and the run on
+> the Alpha 3 grp-8 model) requires GPU training and has not been done here. Fill the rows below from that
+> run, measured with the same `dump_acts.py --ckpt <ckpt>` + `run_images.py` flow:
 >
-> | model | λ | test acc | 2-ch group-zero | stored words (of 36) | memory saving |
+> | model | λ | test acc | grp-2 group-zero (real) | Alpha 5 words (of 16 real) | saving vs padding-free |
 > |---|---|---|---|---|---|
-> | squeeze baseline (measured) | — | 92.15% | 65.4% | 17.9 | 50.3% |
+> | squeeze baseline (measured) | — | 92.15% | 22.1% | 14.9 | +7% |
 > | Alpha 3 (grp-8 lasso) model | 1e-2 | _run_ | _run_ | _run_ | _run_ |
 > | Alpha 5 grp-2 lasso | _sweep_ | _≥90%_ | _higher_ | _lower_ | _higher_ |
 
+## Verification
+
+- **Bit-exact, 0 errors** on all 8 real test images at `grp ∈ {1, 2, 4}` (`run_images.py`): raw psum
+  SRAM (324 words), the 16 SFU outputs, and the stored ReLU outputs all match the exact-integer golden,
+  and the feed is **342 cycles = vanilla** at every grp.
+- **Decompressor unit test** (`sim/decomp_tb.v`): all 36 vectors (16 real + 20 generated padding)
+  reconstructed bit-exact in 36 cycles, on synthetic and real stimulus.
+- **`act_decomp = 0` ≡ vanilla**: `./run_a5.sh bypass` reproduces the Part 1 golden exactly (total 2078).
+- **Regressions all pass, unchanged** (Alpha 5 adds only new files): `hardware/core_tb.v`, Alpha 1
+  (`tb/alpha1_cfg.v`), Alpha 2 (`tb/core_alpha2_tb.v`), Alpha 4 (`run_tiled.sh` 8×8/16×16/20×12/32×32),
+  and the Part 2 regression.
+
 ## Limitations
 
-- **No array-cycle win from sub-vector sparsity** — fundamental to a weight-stationary array (shared
-  row time-step). Alpha 5 is a memory/traffic optimization; the feed stage costs extra controller cycles.
-- The reference decompressor is serial (one group/one SRAM read per cycle). A prefetching variant that
-  emits one vector per cycle would bring the feed cycles back near vanilla; it is left as future work.
+- **No array-cycle win from sub-vector sparsity** — fundamental to a weight-stationary array.
+- On the un-retrained model the footprint saving over a padding-free baseline is small (≤17%); it is only
+  worthwhile with the grp-2 group-lasso model, which is pending (GPU training).
 - Only the activation path is compressed; weights are loaded as in Part 1.
 - FPGA Fmax/area/power are those of Part 1 for `corelet` (unchanged); the new logic is a small
-  decompressor FSM outside the array.
+  decompressor FSM outside the array (not synthesized through Quartus here).
 
 ## Files
 
 | Path | What it is |
 |---|---|
-| `hardware/verilog/act_decompressor.v` | Synthesizable decompressor: bitmap + non-zero groups → exact vector (param `grp`). |
-| `hardware/verilog/core_a5.v` | Part 1 core with the decompressor spliced into XMEM→L0 (`act_decomp`, reuses `corelet` unmodified). |
-| `hardware/sim/core_a5_tb.v` | Alpha 5 testbench over the unmodified core; `-DA5_BYPASS` gives the vanilla regression. |
+| `hardware/verilog/act_decompressor.v` | Synthesizable decompressor: padding from (r,c), bitmap + non-zero groups → exact vector, one per cycle (param `grp`). |
+| `hardware/verilog/core_a5.v` | Part 1 core with the decompressor in the XMEM→L0 path (`act_decomp`; reuses `corelet` unmodified). |
+| `hardware/sim/core_a5_tb.v` | Alpha 5 testbench; `-DA5_BYPASS` gives the vanilla regression. |
 | `hardware/sim/decomp_tb.v` | Decompressor unit test (reconstruction vs. uncompressed). |
 | `hardware/sim/run_a5.sh`, `filelist` | `./run_a5.sh {synthetic|real|bypass} ...` — generate + compile + simulate. |
-| `hardware/run_images.py` | Runs the real-image sweep and aggregates footprint / cycles / pass-fail. |
-| `software/gen_fine.py` | NumPy-only: uncompressed + compressed streams + exact-integer golden + memory stats. |
+| `hardware/run_images.py` | Real-image sweep; aggregates group-zero, footprint (vs vanilla / padding-free) and cycles. |
+| `software/gen_fine.py` | NumPy-only: uncompressed + padding-free compressed streams + exact-integer golden + stats. |
 | `software/dump_acts.py` | Dumps real integer `features[27]` activations/weights (torch), with the err < 1e-3 check. |
-| `software/finetune_gl2.py` | Fine-grained (`grp`-channel) group-lasso fine-tuning, extending Alpha 3. |
+| `software/finetune_gl2.py` | Fine-grained (`grp`-channel) group-lasso fine-tuning, extending Alpha 3 (GPU). |
 
 ## How to run
 
 ```bash
 # synthetic bring-up (no torch needed)
-cd alpha5/hardware/sim && ./run_a5.sh synthetic 1 0.6 2      # -> "No error detected"
+cd alpha5/hardware/sim && ./run_a5.sh synthetic 1 0.6 2      # -> "No error detected", feed = 342
 ./run_a5.sh bypass                                           # act_decomp=0 == vanilla
 
 # real features[27] activations (needs torch + the squeeze checkpoint + CIFAR-10)
-cd alpha5/software
-python dump_acts.py --ckpt <path>/model_best.pth.tar --out-dir acts      # 8 images
+cd alpha5/software && python dump_acts.py --ckpt <path>/model_best.pth.tar --out-dir acts
 cd ../hardware && python run_images.py --acts-dir ../software/acts --grp 2
 ```

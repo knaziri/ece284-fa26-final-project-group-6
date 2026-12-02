@@ -68,25 +68,27 @@ if __name__ == "__main__":
         for key, pat in PAT.items():
             m = re.search(pat, log)
             r[key] = int(m.group(1)) if m else None
-        r.update({k2: stats[k2] for k2 in ("n_groups_nonzero", "group_zero_frac",
-                 "compressed_words", "compressed_bits", "uncompressed_words",
-                 "uncompressed_bits", "mask_words", "data_words")})
+        r.update({k2: stats[k2] for k2 in ("n_real", "n_groups_nonzero", "real_groups_total",
+                 "real_group_zero_frac", "compressed_words", "mask_words", "data_words",
+                 "vanilla_words", "paddingfree_words")})
         results.append(r)
         print(f"img{k}: {'PASS' if r['pass'] else 'FAIL'}  "
-              f"groups={r['n_groups_nonzero']}/144 (zero {r['group_zero_frac']*100:.0f}%)  "
-              f"mem {r['uncompressed_words']}->{r['compressed_words']} words  "
+              f"groups={r['n_groups_nonzero']}/{r['real_groups_total']} "
+              f"(real group-zero {r['real_group_zero_frac']*100:.0f}%)  "
+              f"words van {r['vanilla_words']} / pad-free {r['paddingfree_words']} / A5 {r['compressed_words']}  "
               f"feed={r['feed_cycles']} total={r['total_cycles']}", flush=True)
 
     n = len(results)
     agg = {k: sum(r[k] for r in results)/n for k in
-           ("compressed_words", "compressed_bits", "n_groups_nonzero",
-            "group_zero_frac", "feed_cycles", "total_cycles")}
-    agg["uncompressed_words"] = results[0]["uncompressed_words"]
-    agg["uncompressed_bits"] = results[0]["uncompressed_bits"]
-    print(f"\nmean over {n} images: compressed {agg['compressed_words']:.1f}/"
-          f"{results[0]['uncompressed_words']} words  "
-          f"group-zero {agg['group_zero_frac']*100:.1f}%  "
-          f"feed {agg['feed_cycles']:.0f}  total {agg['total_cycles']:.0f}")
+           ("compressed_words", "n_groups_nonzero", "real_group_zero_frac",
+            "feed_cycles", "total_cycles")}
+    agg["vanilla_words"] = results[0]["vanilla_words"]
+    agg["paddingfree_words"] = results[0]["paddingfree_words"]
+    agg["save_vs_paddingfree"] = 1.0 - agg["compressed_words"] / agg["paddingfree_words"]
+    print(f"\nmean over {n} images (grp={args.grp}): real group-zero {agg['real_group_zero_frac']*100:.1f}%  "
+          f"words vanilla {agg['vanilla_words']} / padding-free {agg['paddingfree_words']} / "
+          f"Alpha5 {agg['compressed_words']:.1f} (save vs padding-free {agg['save_vs_paddingfree']*100:+.0f}%)  "
+          f"feed {agg['feed_cycles']:.0f} (vanilla 342)  total {agg['total_cycles']:.0f}")
     print("all PASS" if all(r["pass"] for r in results) else "SOME FAILED")
     json.dump({"grp": args.grp, "results": results, "mean": agg},
               open(os.path.join(HERE, "runs", "summary.json"), "w"), indent=2)

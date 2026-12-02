@@ -51,8 +51,15 @@ def main():
     ap.add_argument("--cout", type=int, default=16)
     ap.add_argument("--size", type=int, default=4, help="input H=W (output is the same with pad=1,k=3,stride=1)")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--act-npy", default=None,
+                    help="real int activations [Cin,S,S] (e.g. dump_layer29.py); overrides random")
+    ap.add_argument("--weight-npy", default=None,
+                    help="real int weights [Cout,Cin,9] (e.g. dump_layer29.py); overrides random")
     ap.add_argument("--out-dir", default="../hardware/sim")
     args = ap.parse_args()
+    real = bool(args.act_npy or args.weight_npy)
+    if real:
+        assert args.act_npy and args.weight_npy, "give both --act-npy and --weight-npy"
 
     rng = random.Random(args.seed)
     Cin, Cout, S = args.cin, args.cout, args.size
@@ -65,19 +72,33 @@ def main():
     Sout = (Spad - K) // stride + 1                   # == S
     len_onij = Sout * Sout
 
-    # ---- random integer weights / activations (padded channels are exact zeros) ----
-    # W[co][ci][kij], kij = ky*K + kx
+    # ---- integer weights / activations (padded channels are exact zeros) ----
+    # W[co][ci][kij], kij = ky*K + kx ; X[ci][r][c] unsigned 4-bit, zero-padded border.
+    # Real mode loads a true layer (e.g. VGG16 features[29], 8->512) from .npy; otherwise random.
     W = [[[0] * (K * K) for _ in range(Cin_p)] for _ in range(Cout_p)]
-    for co in range(Cout):
-        for ci in range(Cin):
-            for kk in range(K * K):
-                W[co][ci][kk] = rng.randint(-7, 7)
-    # X[ci][r][c] unsigned 4-bit, then zero-padded border
     Xpad = [[[0] * Spad for _ in range(Spad)] for _ in range(Cin_p)]
-    for ci in range(Cin):
-        for r in range(S):
-            for c in range(S):
-                Xpad[ci][r + pad][c + pad] = rng.randint(0, 15)
+    if real:
+        import numpy as np
+        w_np = np.load(args.weight_npy); a_np = np.load(args.act_npy)
+        assert w_np.shape == (Cout, Cin, K * K), f"weight shape {w_np.shape} != {(Cout, Cin, K*K)}"
+        assert a_np.shape == (Cin, S, S), f"act shape {a_np.shape} != {(Cin, S, S)}"
+        for co in range(Cout):
+            for ci in range(Cin):
+                for kk in range(K * K):
+                    W[co][ci][kk] = int(w_np[co, ci, kk])
+        for ci in range(Cin):
+            for r in range(S):
+                for c in range(S):
+                    Xpad[ci][r + pad][c + pad] = int(a_np[ci, r, c])
+    else:
+        for co in range(Cout):
+            for ci in range(Cin):
+                for kk in range(K * K):
+                    W[co][ci][kk] = rng.randint(-7, 7)
+        for ci in range(Cin):
+            for r in range(S):
+                for c in range(S):
+                    Xpad[ci][r + pad][c + pad] = rng.randint(0, 15)
 
     # ---- exact integer convolution + ReLU golden -------------------------------------
     # raw[co][onij] = sum over ci, ky, kx of W * Xpad ;  out = relu(raw)

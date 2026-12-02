@@ -52,13 +52,13 @@ Total cycles fit
 total ≈ 254 + 218 · (To · Ti · 9)      (±1.5% across all six configs)
 ```
 
-Each `(ot, it, kij)` array run is ~218 cycles. Counted from `core_tiled_tb.v`:
+Each `(ot, it, kij)` array run is ~218 cycles. Per-stage counts from `core_tiled_tb.v`:
 
-| Per-run stage | Cycles | Share |
-|---|---|---|
-| reset + weight XMEM write + weight XMEM→L0 + kernel load into PEs | ~50 | ~23% |
-| activation XMEM→L0 + execute + array drain + OFIFO→PMEM | ~133 | ~61% |
-| SFU fold + per-tile overhead (amortized) | ~35 | ~16% |
+| Per-run stage group | Breakdown (cycles) | Total | Share |
+|---|---|---|---|
+| weight work: array reset + weight XMEM write + weight XMEM→L0 + kernel load into PEs | 13 + 9 + 10 + 19 | ~50 | ~23% |
+| activation + compute: activation XMEM→L0 + execute + array drain + OFIFO→PMEM | 38 + 37 + 20 + 38 | ~133 | ~61% |
+| SFU fold + per-tile overhead (amortized over the 9 kij of a tile) | — | ~35 | ~16% |
 
 So the dominant per-run cost is **streaming activations through the array and draining the psums to
 PMEM (~61%)**, not the weight reload (~23%). The array is weight-stationary, so every run still reloads

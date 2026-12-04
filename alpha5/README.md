@@ -82,20 +82,39 @@ large "−50%+" looking figures are only against vanilla, i.e. they come almost 
 the padding border**, which a real design would not store anyway. Alpha 5's distinctive property is that
 it is the only option that compresses *storage* below padding-free (Alpha 2 shrinks reads but still
 stores 36), and it does so at **no extra feed cycles** (one vector per cycle). Array compute is bit-exact
-and unchanged.
+and unchanged. This is the un-retrained picture; with the grp-2 group-lasso model (trained below) the
+footprint collapses to **3.6 words (+77% vs padding-free)** — the regime where Alpha 5 clearly wins.
 
-> **The real-data saving depends on the grp-2 group-lasso model, which is pending.** On the baseline
-> model only 22.1% of 2-channel groups are zero, so grp-2 compression barely beats padding-free. The win
-> grows only when training concentrates the sparsity into whole 2-channel groups. `software/finetune_gl2.py`
-> extends Alpha 3's group-lasso to a 2-channel-group penalty for exactly this; running it (and the run on
-> the Alpha 3 grp-8 model) requires GPU training and has not been done here. Fill the rows below from that
-> run, measured with the same `dump_acts.py --ckpt <ckpt>` + `run_images.py` flow:
+> **The grp-2 group-lasso model delivers the real-data saving (now trained).** On the baseline model only
+> 22.1% of 2-channel groups are zero, so grp-2 compression barely beats padding-free. The win grows when
+> training concentrates the sparsity into whole 2-channel groups. `software/finetune_gl2.py` extends Alpha
+> 3's group-lasso to a 2-channel-group penalty; we fine-tuned the squeezed checkpoint on a Colab T4 GPU (30
+> epochs/run, λ ∈ {1e-3, 3e-3, 1e-2, 3e-2}, plus a grp-8 run reproducing Alpha 3) and measured every
+> checkpoint on the **full 10k test set** for accuracy and group-zero (`software/results.json`), then the
+> same `dump_acts.py --ckpt <ckpt>` + `run_images.py` 8-image flow for the hardware footprint. The largest
+> grp-2 λ that holds test accuracy ≥ 90% is **λ = 1e-2**:
 >
 > | model | λ | test acc | grp-2 group-zero (real) | Alpha 5 words (of 16 real) | saving vs padding-free |
-> |---|---|---|---|---|---|
-> | squeeze baseline (measured) | — | 92.15% | 22.1% | 14.9 | +7% |
-> | Alpha 3 (grp-8 lasso) model | 1e-2 | _run_ | _run_ | _run_ | _run_ |
-> | Alpha 5 grp-2 lasso | _sweep_ | _≥90%_ | _higher_ | _lower_ | _higher_ |
+> |---|---|---:|---:|---:|---:|
+> | squeeze baseline (measured) | — | 91.93% | 22.1% | 14.9 | +7% |
+> | Alpha 3 (grp-8 lasso) model | 1e-2 | 90.48% | 83.6% | 5.0 | **+69%** |
+> | **Alpha 5 grp-2 lasso** | **1e-2** | **90.01%** | **91.8%** | **3.6** | **+77%** |
+>
+> With the grp-2 lasso the 2-channel group-zero rate jumps from 22.1% to **91.8%** (test accuracy 91.93% →
+> 90.01%, both measured by `run_images.py`/`results.json`), and Alpha 5's footprint drops from 14.9 to
+> **3.6 of 16 real words — a +77% saving over a padding-free design** — still bit-exact and still one vector
+> per cycle (feed 342 = vanilla). The grp-2 penalty beats the grp-8 (Alpha 3) penalty at the same λ (3.6 vs
+> 5.0 words) because it concentrates zeros at exactly the 2-channel grain the compressor exploits.
+> (Group-zero here is the 8-image `run_images` figure, matching the baseline row; the full-10k rates in
+> `results.json` are 90.3% / 84.5% / 28.7%. Larger λ compresses further but costs accuracy: λ=3e-2 reaches
+> 97% grp-2-zero at only 66.9% accuracy.)
+>
+> The Alpha 3 row is our **re-run** of the grp-8 lasso (λ=1e-2) on a Colab T4; `alpha3/README` reports
+> 90.77% from the original run — the difference is run-to-run variation.
+>
+> The grp-2 model also drives **67.3% of whole 8-channel vectors to zero** (`results.json`), more than the
+> grp-8 re-run's 60.1%, so it helps **Alpha 2's whole-vector skipping** too, not just Alpha 5's sub-vector
+> compression.
 
 ## Verification
 
@@ -108,12 +127,16 @@ and unchanged.
 - **Regressions all pass, unchanged** (Alpha 5 adds only new files): `hardware/core_tb.v`, Alpha 1
   (`tb/alpha1_cfg.v`), Alpha 2 (`tb/core_alpha2_tb.v`), Alpha 4 (`run_tiled.sh` 8×8/16×16/20×12/32×32),
   and the Part 2 regression.
+- **Group-lasso training measured** (`software/finetune_gl2.py`, Colab T4, 30 epochs/run): the chosen
+  grp-2 model (λ=1e-2) and the grp-8 model are **bit-exact at grp ∈ {1, 2, 4}** on all 8 images, feed 342.
+  Full per-model accuracy and group-zero over the 10k test set are in `software/results.json`.
 
 ## Limitations
 
 - **No array-cycle win from sub-vector sparsity** — fundamental to a weight-stationary array.
-- On the un-retrained model the footprint saving over a padding-free baseline is small (≤17%); it is only
-  worthwhile with the grp-2 group-lasso model, which is pending (GPU training).
+- On the un-retrained model the footprint saving over a padding-free baseline is small (≤17%); it becomes
+  substantial only with the grp-2 group-lasso model (trained on a Colab T4), which lifts it to **+77%** at
+  ≥90% test accuracy — see the results table above.
 - Only the activation path is compressed; weights are loaded as in Part 1.
 - FPGA Fmax/area/power are those of Part 1 for `corelet` (unchanged); the new logic is a small
   decompressor FSM outside the array (not synthesized through Quartus here).

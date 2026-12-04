@@ -1,0 +1,10 @@
+# generated simulation artifacts (regenerate with hardware/sim/run.sh)
+*.vvp
+*.vcd
+hardware/sim/tiling_cfg.vh
+hardware/sim/act_it*.txt
+hardware/sim/weight_ot*.txt
+hardware/sim/acc_ot*.txt
+hardware/sim/out_ot*.txt
+hardware/sim/runs/
+software/__pycache__/

@@ -1,0 +1,50 @@
+[
+  {
+    "model": "squeeze_baseline",
+    "ckpt": "result/VGG16_quant_squeeze/model_best.pth.tar",
+    "test_acc": 91.93,
+    "single_chan_zero": 0.5277171875,
+    "grp2_group_zero": 0.287428125,
+    "whole_vec_zero": 0.027225
+  },
+  {
+    "model": "gl2_grp2_1e-3",
+    "ckpt": "result/gl2_grp2_0.001/checkpoint.pth.tar",
+    "test_acc": 91.47,
+    "single_chan_zero": 0.83218203125,
+    "grp2_group_zero": 0.697228125,
+    "whole_vec_zero": 0.27235625
+  },
+  {
+    "model": "gl2_grp2_3e-3",
+    "ckpt": "result/gl2_grp2_0.003/checkpoint.pth.tar",
+    "test_acc": 91.12,
+    "single_chan_zero": 0.89626953125,
+    "grp2_group_zero": 0.808665625,
+    "whole_vec_zero": 0.4570125
+  },
+  {
+    "model": "gl2_grp2_1e-2",
+    "ckpt": "result/gl2_grp2_0.01/checkpoint.pth.tar",
+    "test_acc": 90.01,
+    "single_chan_zero": 0.94815390625,
+    "grp2_group_zero": 0.9030140625,
+    "whole_vec_zero": 0.67290625
+  },
+  {
+    "model": "gl2_grp2_3e-2",
+    "ckpt": "result/gl2_grp2_0.03/checkpoint.pth.tar",
+    "test_acc": 66.88,
+    "single_chan_zero": 0.98693359375,
+    "grp2_group_zero": 0.9741375,
+    "whole_vec_zero": 0.90420625
+  },
+  {
+    "model": "gl2_grp8_1e-2",
+    "ckpt": "result/gl2_grp8_0.01/checkpoint.pth.tar",
+    "test_acc": 90.48,
+    "single_chan_zero": 0.9170671875,
+    "grp2_group_zero": 0.8451171875,
+    "whole_vec_zero": 0.6005375
+  }
+]

@@ -22,7 +22,9 @@ module decomp_tb;
 
   act_decompressor #(.row(8), .bw(4), .grp(`A5_GRP)) dut (
      .clk(clk), .reset(reset), .start(start),
-     .mask_base(`A5_MASK_BASE), .data_base(`A5_DATA_BASE), .n_vec(`A5_NVEC),
+     .mask_base(`A5_MASK_BASE), .data_base(`A5_DATA_BASE),
+     .spad(`A5_SPAD), .pad(`A5_PAD),
+     .n_mask_words(`A5_MASK_WORDS), .n_data_words(`A5_DATA_WORDS),
      .xmem_q(xQ), .xmem_addr(dA), .xmem_cen(dCEN), .vec(vec), .vec_wr(vec_wr), .busy(busy));
 
   integer f, s, i, n, errors;
@@ -33,11 +35,7 @@ module decomp_tb;
   // capture emitted vectors
   reg [WORDW-1:0] got [0:`A5_NVEC-1];
   integer gi = 0;
-  always @(posedge clk) if (!reset && vec_wr) begin
-    got[gi] = vec;
-    if (gi < 12) $display("emit %0d vec=%08h", gi, vec);
-    gi = gi + 1;
-  end
+  always @(posedge clk) if (!reset && vec_wr) begin got[gi] = vec; gi = gi + 1; end
 
   initial begin
     errors = 0;

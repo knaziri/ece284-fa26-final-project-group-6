@@ -8,7 +8,8 @@
 // activation vectors into L0 (overriding l0_in / l0_wr) for a5_nvec vectors; all
 // other stages (weight load, execute, OFIFO->PMEM, SFU) stay driven by `inst`.
 module core_a5 (clk, reset, inst, D_xmem, sfp_out, ofifo_valid,
-                a5_start, a5_mask_base, a5_data_base, a5_nvec, a5_busy);
+                a5_start, a5_mask_base, a5_data_base, a5_spad, a5_pad,
+                a5_mask_words, a5_data_words, a5_busy);
 
   parameter bw = 4;
   parameter psum_bw = 16;
@@ -26,7 +27,10 @@ module core_a5 (clk, reset, inst, D_xmem, sfp_out, ofifo_valid,
   output ofifo_valid;
   input  a5_start;
   input  [10:0] a5_mask_base, a5_data_base;
-  input  [6:0]  a5_nvec;
+  input  [5:0]  a5_spad;
+  input  [3:0]  a5_pad;
+  input  [4:0]  a5_mask_words;
+  input  [7:0]  a5_data_words;
   output a5_busy;
 
   wire [bw*row-1:0] Q_xmem;
@@ -40,16 +44,21 @@ module core_a5 (clk, reset, inst, D_xmem, sfp_out, ofifo_valid,
   if (act_decomp) begin : a5
     act_decompressor #(.row(row), .bw(bw), .grp(grp)) decomp (
        .clk(clk), .reset(reset), .start(a5_start),
-       .mask_base(a5_mask_base), .data_base(a5_data_base), .n_vec(a5_nvec),
+       .mask_base(a5_mask_base), .data_base(a5_data_base),
+       .spad(a5_spad), .pad(a5_pad),
+       .n_mask_words(a5_mask_words), .n_data_words(a5_data_words),
        .xmem_q(Q_xmem), .xmem_addr(d_addr), .xmem_cen(d_cen),
        .vec(d_vec), .vec_wr(d_vec_wr), .busy(d_busy));
   end
   else begin : no_a5
+    wire unused = &{1'b0, a5_start, a5_mask_base, a5_data_base, a5_spad, a5_pad,
+                    a5_mask_words, a5_data_words};
     assign d_addr = 0; assign d_cen = 1; assign d_vec = 0; assign d_vec_wr = 0; assign d_busy = 0;
   end
   endgenerate
 
-  wire use_decomp = act_decomp && d_busy;
+  // stay on the decomp path through the final write strobe (busy clears on that same cycle)
+  wire use_decomp = act_decomp && (d_busy || d_vec_wr);
   assign a5_busy = d_busy;
 
   // XMEM: address/enables come from the decompressor while it is feeding, else inst

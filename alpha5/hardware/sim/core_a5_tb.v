@@ -54,7 +54,10 @@ reg ofifo_rd, l0_rd, l0_wr, execute, load;
 // Alpha 5 decompressor control
 reg a5_start = 0;
 reg [10:0] a5_mask_base, a5_data_base;
-reg [6:0]  a5_nvec;
+reg [5:0]  a5_spad;
+reg [3:0]  a5_pad;
+reg [4:0]  a5_mask_words;
+reg [7:0]  a5_data_words;
 wire a5_busy;
 
 wire ofifo_valid;
@@ -94,13 +97,16 @@ core_a5 #(.bw(bw), .col(col), .row(row),
           .act_decomp(`A5_ACT_DECOMP), .grp(`A5_GRP)) core_instance (
     .clk(clk), .reset(reset), .inst(inst_q), .D_xmem(D_xmem_q),
     .sfp_out(sfp_out), .ofifo_valid(ofifo_valid),
-    .a5_start(a5_start), .a5_mask_base(a5_mask_base),
-    .a5_data_base(a5_data_base), .a5_nvec(a5_nvec), .a5_busy(a5_busy));
+    .a5_start(a5_start), .a5_mask_base(a5_mask_base), .a5_data_base(a5_data_base),
+    .a5_spad(a5_spad), .a5_pad(a5_pad),
+    .a5_mask_words(a5_mask_words), .a5_data_words(a5_data_words), .a5_busy(a5_busy));
 
 initial begin
   D_xmem = 0; CEN_xmem = 1; WEN_xmem = 1; A_xmem = 0;
   ofifo_rd = 0; l0_rd = 0; l0_wr = 0; execute = 0; load = 0; error = 0;
-  a5_mask_base = `A5_MASK_BASE; a5_data_base = `A5_DATA_BASE; a5_nvec = `A5_NVEC;
+  a5_mask_base = `A5_MASK_BASE; a5_data_base = `A5_DATA_BASE;
+  a5_spad = `A5_SPAD; a5_pad = `A5_PAD;
+  a5_mask_words = `A5_MASK_WORDS; a5_data_words = `A5_DATA_WORDS;
   for (i=0; i<N_STAGE; i=i+1) stage_cycles[i] = 0;
 
   $dumpfile("core_a5_tb.vcd");
@@ -217,11 +223,12 @@ initial begin
     #0.5 clk=1'b0; l0_wr=0; CEN_xmem=1; A_xmem=0;
     #0.5 clk=1'b1;
 `else
-    // the hardware decompressor drives XMEM reads and L0 writes
-    #0.5 clk=1'b0; a5_start=1; #0.5 clk=1'b1;
-    #0.5 clk=1'b0; a5_start=0; #0.5 clk=1'b1;
-    while (a5_busy) begin #0.5 clk=1'b0; #0.5 clk=1'b1; end
-    #0.5 clk=1'b0; #0.5 clk=1'b1;
+    // the hardware decompressor drives XMEM reads and L0 writes, one vector per cycle
+    #0.5 clk=1'b0; a5_start=1;
+    #0.5 clk=1'b1;                      // start sampled (busy -> 1)
+    #0.5 clk=1'b0; a5_start=0;          // deassert during the low phase (no extra posedge)
+    while (a5_busy) begin #0.5 clk=1'b1; #0.5 clk=1'b0; end   // one emit per posedge
+    #0.5 clk=1'b1;                      // settle: last L0 write lands here
 `endif
     stage_end(3);
 

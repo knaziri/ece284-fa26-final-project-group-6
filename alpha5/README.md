@@ -96,17 +96,25 @@ footprint collapses to **3.6 words (+77% vs padding-free)** — the regime where
 >
 > | model | λ | test acc | grp-2 group-zero (real) | Alpha 5 words (of 16 real) | saving vs padding-free |
 > |---|---|---:|---:|---:|---:|
-> | squeeze baseline (measured) | — | 92.15% | 22.1% | 14.9 | +7% |
+> | squeeze baseline (measured) | — | 91.93% | 22.1% | 14.9 | +7% |
 > | Alpha 3 (grp-8 lasso) model | 1e-2 | 90.48% | 83.6% | 5.0 | **+69%** |
 > | **Alpha 5 grp-2 lasso** | **1e-2** | **90.01%** | **91.8%** | **3.6** | **+77%** |
 >
-> With the grp-2 lasso the 2-channel group-zero rate jumps from 22.1% to **91.8%** (test accuracy 92.15% →
-> 90.01%), and Alpha 5's footprint drops from 14.9 to **3.6 of 16 real words — a +77% saving over a
-> padding-free design** — still bit-exact and still one vector per cycle (feed 342 = vanilla). The grp-2
-> penalty beats the grp-8 (Alpha 3) penalty at the same λ (3.6 vs 5.0 words) because it concentrates zeros
-> at exactly the 2-channel grain the compressor exploits. (Group-zero here is the 8-image `run_images`
-> figure, matching the baseline row; the full-10k rates in `results.json` are 90.3% / 84.5% / 28.7%. Larger
-> λ compresses further but costs accuracy: λ=3e-2 reaches 97% grp-2-zero at only 66.9% accuracy.)
+> With the grp-2 lasso the 2-channel group-zero rate jumps from 22.1% to **91.8%** (test accuracy 91.93% →
+> 90.01%, both measured by `run_images.py`/`results.json`), and Alpha 5's footprint drops from 14.9 to
+> **3.6 of 16 real words — a +77% saving over a padding-free design** — still bit-exact and still one vector
+> per cycle (feed 342 = vanilla). The grp-2 penalty beats the grp-8 (Alpha 3) penalty at the same λ (3.6 vs
+> 5.0 words) because it concentrates zeros at exactly the 2-channel grain the compressor exploits.
+> (Group-zero here is the 8-image `run_images` figure, matching the baseline row; the full-10k rates in
+> `results.json` are 90.3% / 84.5% / 28.7%. Larger λ compresses further but costs accuracy: λ=3e-2 reaches
+> 97% grp-2-zero at only 66.9% accuracy.)
+>
+> The Alpha 3 row is our **re-run** of the grp-8 lasso (λ=1e-2) on a Colab T4; `alpha3/README` reports
+> 90.77% from the original run — the difference is run-to-run variation.
+>
+> The grp-2 model also drives **67.3% of whole 8-channel vectors to zero** (`results.json`), more than the
+> grp-8 re-run's 60.1%, so it helps **Alpha 2's whole-vector skipping** too, not just Alpha 5's sub-vector
+> compression.
 
 ## Verification
 

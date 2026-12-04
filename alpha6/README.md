@@ -53,9 +53,11 @@ is **2078** cycles, bit-exact — see Verification.)*
 verified on the real features[29] data): the full To=64 run surfaces value mismatches **in the copied
 Alpha-4 tiling controller at that scale** (Alpha 4 validated it to To=4). This is a controller limit,
 not a reconfigurable-array defect — the WS array is bit-exact on Part 1 and all four tiled configs,
-and **OS computes the identical 8→512 layer bit-exact (1024 outputs)**. The cost numbers (cycles,
-SRAM, PSUM traffic) are value-independent and so remain valid. Even so, OS moves **1024 PSUM words
-vs WS's 35072 (34×) and runs in 16131 vs 135116 cycles**.
+and **OS computes the identical 8→512 layer bit-exact (1024 outputs)**. Measured controller boundary
+on real features[29] data: **To=8 passes (0 errors); To=32 and To=64 fail** in the copied controller
+(512 / 416 value mismatches) — so the limit sits in (To=8, To=32]. The cost numbers (cycles, SRAM,
+PSUM traffic) are value-independent and so remain valid. Even so, OS moves **1024 PSUM words vs WS's
+35072 (34×) and runs in 16131 vs 135116 cycles**.
 
 ### When each mode wins
 

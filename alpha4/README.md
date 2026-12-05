@@ -4,14 +4,14 @@ Part 1 fits by *squeezing* one layer to 8→8 so it maps onto the array **withou
 removes that restriction: it maps an arbitrary `Cin × Cout` 3×3 convolution onto the **same, unmodified**
 8×8 array by tiling the channel dimension, and verifies the result bit-exact. This is the rubric's
 "scalable design … tiled layer processing" and "thorough verification … for multiple/tiled layers"
-with **zero RTL changes** — tiling is pure testbench control sequencing plus a Python golden.
+with **zero RTL changes**: tiling is pure testbench control sequencing plus a Python golden.
 
 ## Idea
 
 Partition the channels into 8-wide tiles:
 
-- `Ti = ceil(Cin/8)` **input tiles** — their partial sums are added together (reduction over input channels).
-- `To = ceil(Cout/8)` **output tiles** — each needs its own weights loaded into the array.
+- `Ti = ceil(Cin/8)` **input tiles**, their partial sums are added together (reduction over input channels).
+- `To = ceil(Cout/8)` **output tiles**, each needs its own weights loaded into the array.
 
 ```
 for ot in 0..To-1:                      # one output-channel tile (8 columns)
@@ -36,25 +36,25 @@ produced by exact integer arithmetic in `gen_tiled.py`.
 
 | Cin → Cout | Ti × To | Array runs (`Ti·To·9`) | Total cycles | What it exercises | Result |
 |---|---|---|---|---|---|
-| 8 → 8   | 1 × 1 | 9   | 2,123  | degenerate case = Part 1 baseline | ✅ 0 err |
-| 8 → 24  | 1 × 3 | 27  | 6,345  | output-tile looping only | ✅ 0 err |
-| 16 → 16 | 2 × 2 | 36  | 8,104  | input **and** output tiling | ✅ 0 err |
-| 20 → 12 | 3 × 2 | 54  | 11,974 | channels **not** multiples of 8 (zero-padded tiles) | ✅ 0 err |
-| 32 → 16 | 4 × 2 | 72  | 15,844 | 4-deep input-channel reduction | ✅ 0 err |
-| 32 → 32 | 4 × 4 | 144 | 31,676 | largest verified | ✅ 0 err |
+| 8 → 8   | 1 × 1 | 9   | 2,123  | degenerate case = Part 1 baseline | 0 errors |
+| 8 → 24  | 1 × 3 | 27  | 6,345  | output-tile looping only | 0 errors |
+| 16 → 16 | 2 × 2 | 36  | 8,104  | input **and** output tiling | 0 errors |
+| 20 → 12 | 3 × 2 | 54  | 11,974 | channels **not** multiples of 8 (zero-padded tiles) | 0 errors |
+| 32 → 16 | 4 × 2 | 72  | 15,844 | 4-deep input-channel reduction | 0 errors |
+| 32 → 32 | 4 × 4 | 144 | 31,676 | largest verified | 0 errors |
 
 The configs above use random integer stimulus. The row below runs a **real network layer**.
 
 ### Real layer: VGG16 `features[29]` (8 → 512) checked against PyTorch
 
-`features[29]` of the squeezed model is an 8→512 3×3 conv (pad 1, stride 1) on a 4×4 map — one input
+`features[29]` of the squeezed model is an 8→512 3×3 conv (pad 1, stride 1) on a 4×4 map, one input
 tile and **64 output tiles** (`Ti = 1`, `To = 64`). `software/dump_layer29.py` extracts its real
 quantized weights `[512, 8, 9]` and the real quantized activations of one CIFAR-10 test image, and
 `gen_tiled.py --act-npy --weight-npy` maps them through the same tiling flow:
 
 | Layer | Ti × To | Array runs | Total cycles | Hardware vs. integer golden | Integer golden ×scales vs. PyTorch `conv2d` | Result |
 |---|---|---|---|---|---|---|
-| `features[29]` 8 → 512 (test image 0) | 1 × 64 | 576 | 135,116 | bit-exact (all 64 tiles, `acc_ot*`/`out_ot*`) | **max err 2.3e-5** (< 1e-3) | ✅ 0 err |
+| `features[29]` 8 → 512 (test image 0) | 1 × 64 | 576 | 135,116 | bit-exact (all 64 tiles, `acc_ot*`/`out_ot*`) | **max err 2.3e-5** (< 1e-3) | 0 errors |
 
 So the array result equals PyTorch's convolution output for the real layer within quantization rounding:
 `dump_layer29.py` confirms `int_conv · a_scale · w_scale` matches `torch.nn.functional.conv2d` to
@@ -62,7 +62,7 @@ So the array result equals PyTorch's convolution output for the real layer withi
 
 ## Two findings for the report
 
-**1. Cost scales linearly with tiles, and array dataflow — not weight reload — dominates each run.**
+**1. Cost scales linearly with tiles, and array dataflow (not weight reload) dominates each run.**
 Total cycles fit
 
 ```
@@ -75,21 +75,21 @@ Each `(ot, it, kij)` array run is ~218 cycles. Per-stage counts from `core_tiled
 |---|---|---|---|
 | weight work: array reset + weight XMEM write + weight XMEM→L0 + kernel load into PEs | 13 + 9 + 10 + 19 | ~50 | ~23% |
 | activation + compute: activation XMEM→L0 + execute + array drain + OFIFO→PMEM | 38 + 37 + 20 + 38 | ~133 | ~61% |
-| SFU fold + per-tile overhead (amortized over the 9 kij of a tile) | — | ~35 | ~16% |
+| SFU fold + per-tile overhead (amortized over the 9 kij of a tile) | n/a | ~35 | ~16% |
 
 So the dominant per-run cost is **streaming activations through the array and draining the psums to
 PMEM (~61%)**, not the weight reload (~23%). The array is weight-stationary, so every run still reloads
 the 8×8 weights (`To·Ti·9` reloads in all); an output-stationary mode or weight reuse across input tiles
-would remove that ~23% group, but the activation dataflow would remain — a concrete WS↔OS trade-off.
+would remove that ~23% group, but the activation dataflow would remain, a concrete WS↔OS trade-off.
 
 **2. Tiling stresses the accumulator width.** Per-input-tile scratch psums always fit 16 bits (≤ ~840),
 but the cross-tile accumulator grows with `Ti`. The worst case is `7·15·8·9·Ti = 7560·Ti`, which exceeds
 the signed 16-bit PMEM word (±32 767) at `Ti ≥ 5` (Cin ≥ 33). `gen_tiled.py` computes the true maximum and
 **asserts it fits** before emitting a config, so every committed run is genuinely overflow-free. Deep real
-layers (e.g. 256→256, `Ti = 32`) therefore need a wider `psum_bw`/PMEM — consistent with the note in
+layers (e.g. 256→256, `Ti = 32`) therefore need a wider `psum_bw`/PMEM, consistent with the note in
 `hardware/README.md`. This is the Part 2 "check the accumulator width" concern, made concrete for tiling.
 
-> FPGA Fmax/power/area are **unchanged** — the mapped `corelet.v` is byte-for-byte Part 1. Alpha 4 is a
+> FPGA Fmax/power/area are **unchanged**: the mapped `corelet.v` is byte-for-byte Part 1. Alpha 4 is a
 > dataflow + verification contribution, so it carries Part 1's (or Alpha 1's) synthesis numbers directly.
 
 ## Files
@@ -99,8 +99,8 @@ layers (e.g. 256→256, `Ti = 32`) therefore need a wider `psum_bw`/PMEM — con
 | `software/gen_tiled.py` | NumPy-optional generator: exact integer conv golden + tiled stimulus + `tiling_cfg.vh`. `--cin --cout --size --seed` for random stimulus, or `--act-npy --weight-npy` for a real layer. |
 | `software/dump_layer29.py` | Dumps the real `features[29]` (8→512) weights/activations (torch) and checks the integer model against PyTorch `conv2d` (err < 1e-3). |
 | `hardware/sim/core_tiled_tb.v` | Tiling testbench over the unmodified Part 1 core (nested `ot`/`it` loops + accumulator fold). |
-| `hardware/sim/filelist` | Points at `hardware/verilog/` — the RTL is reused, not copied or changed. |
-| `hardware/sim/run_tiled.sh` | `./run_tiled.sh [CIN] [COUT] [SIZE] [SEED]` — generate + compile + simulate. |
+| `hardware/sim/filelist` | Points at `hardware/verilog/`, the RTL is reused, not copied or changed. |
+| `hardware/sim/run_tiled.sh` | `./run_tiled.sh [CIN] [COUT] [SIZE] [SEED]`: generate + compile + simulate. |
 
 ## How to run
 

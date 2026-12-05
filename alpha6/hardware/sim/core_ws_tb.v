@@ -118,6 +118,7 @@ core_recfg  #(.bw(bw), .col(col), .row(row)) core_instance (
 	.ofifo_valid(ofifo_valid),
         .D_xmem(D_xmem_q),
         .sfp_out(sfp_out),
+	.drain(1'b0), .os_en(1'b0), .D_wmem(32'b0), .w_addr(13'b0), .w_cen(1'b1), .w_wen(1'b1),
 	.reset(reset));
 
 

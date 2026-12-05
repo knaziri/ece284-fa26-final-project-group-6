@@ -1,19 +1,22 @@
-// Alpha 6 corelet: WS datapath wired exactly like the vanilla hardware/verilog
-// corelet (L0 -> array -> OFIFO -> SFU -> PMEM mux), but using the reconfigurable
-// mac_array_recfg. mode=0 reproduces Part 1 bit-exact. (The OS path drives the
-// array directly from its own testbench harness; this corelet is the WS wrapper.)
-module corelet_recfg (clk, reset, mode, inst, l0_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
+// Alpha 6 corelet: ONE mapped core that runs both dataflows, selected by `mode`.
+//   mode=0 (WS): byte-for-byte the vanilla path (L0 -> array -> OFIFO -> SFU -> PMEM mux);
+//                reduces to exactly the Part 1 corelet, reproduces it bit-exact.
+//   mode=1 (OS): the activation stream (l0_in) and weight stream (wn_in) go through skew_buf
+//                feeders into the array's west / north edges; `os_en` is the OS execute; the
+//                `drain` phase shifts the per-PE accumulators south, which are ReLU'd by the
+//                SAME sfu and written to PMEM.  All OS additions are gated so mode=0 is untouched.
+module corelet_recfg (clk, reset, mode, inst, drain, os_en,
+                      l0_in, wn_in, pmem_q, pmem_d, ofifo_valid, sfp_out);
 
   parameter bw = 4;
   parameter psum_bw = 16;
   parameter col = 8;
   parameter row = 8;
 
-  input  clk;
-  input  reset;
-  input  mode;
+  input  clk, reset, mode, drain, os_en;
   input  [35:0] inst;
-  input  [row*bw-1:0] l0_in;
+  input  [row*bw-1:0] l0_in;        // xmem Q: WS act/weight word, or OS activation stream word
+  input  [bw*col-1:0] wn_in;        // wmem Q: OS weight stream word (unused in WS)
   input  [psum_bw*col-1:0] pmem_q;
   output [psum_bw*col-1:0] pmem_d;
   output ofifo_valid;
@@ -28,33 +31,49 @@ module corelet_recfg (clk, reset, mode, inst, l0_in, pmem_q, pmem_d, ofifo_valid
   wire execute   = inst[1];
   wire load      = inst[0];
 
+  // WS west feeder (L0)
   wire [row*bw-1:0] l0_out;
   wire l0_full, l0_ready;
-  wire [psum_bw*col-1:0] array_out;
-  wire [bw*col-1:0]      array_out_w;   // OS weight exit (unused in WS)
-  wire [col-1:0] array_valid;
-
   l0 #(.row(row), .bw(bw)) l0_instance (
       .clk(clk), .in(l0_in), .out(l0_out), .rd(l0_rd), .wr(l0_wr),
       .o_full(l0_full), .reset(reset), .o_ready(l0_ready));
 
-  mac_array_recfg #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row)) mac_array_instance (
-      .clk(clk), .reset(reset), .mode(mode), .drain(1'b0),
-      .out_s(array_out), .out_s_w(array_out_w),
-      .in_w(l0_out), .in_n({psum_bw*col{1'b0}}), .in_n_w({bw*col{1'b0}}),
-      .inst_w({execute, load}), .valid(array_valid));
+  // OS feeders (skew buffers): west = activation stream, north = weight stream
+  wire [row*bw-1:0] sk_w;
+  wire [col*bw-1:0] sk_n;
+  skew_buf #(.bw(bw), .n(row)) skew_west  (.clk(clk), .reset(reset), .en(os_en), .in(l0_in), .out(sk_w));
+  skew_buf #(.bw(bw), .n(col)) skew_north (.clk(clk), .reset(reset), .en(os_en), .in(wn_in), .out(sk_n));
 
+  // array inputs: mode selects WS (stationary/L0) vs OS (skewed streams)
+  wire [row*bw-1:0]      array_in_w   = mode ? sk_w : l0_out;
+  wire [1:0]             array_inst_w = mode ? {os_en, 1'b0} : {execute, load};
+  wire [bw*col-1:0]      array_in_nw  = mode ? sk_n : {bw*col{1'b0}};
+  wire                   array_drain  = mode ? drain : 1'b0;
+
+  wire [psum_bw*col-1:0] array_out;
+  wire [bw*col-1:0]      array_out_w;
+  wire [col-1:0]         array_valid;
+
+  mac_array_recfg #(.bw(bw), .psum_bw(psum_bw), .col(col), .row(row)) mac_array_instance (
+      .clk(clk), .reset(reset), .mode(mode), .drain(array_drain),
+      .out_s(array_out), .out_s_w(array_out_w),
+      .in_w(array_in_w), .in_n({psum_bw*col{1'b0}}), .in_n_w(array_in_nw),
+      .inst_w(array_inst_w), .valid(array_valid));
+
+  // WS psum movement path
   wire [psum_bw*col-1:0] ofifo_out;
   wire ofifo_full, ofifo_ready;
-
   ofifo #(.col(col), .bw(psum_bw)) ofifo_instance (
       .clk(clk), .in(array_out), .out(ofifo_out), .rd(ofifo_rd), .wr(array_valid),
       .o_full(ofifo_full), .reset(reset), .o_ready(ofifo_ready), .o_valid(ofifo_valid));
 
+  // SFU: WS accumulates PMEM reads; OS ReLUs the drained accumulators straight from the array
+  wire [psum_bw*col-1:0] sfu_in = mode ? array_out : pmem_q;
   sfu #(.psum_bw(psum_bw), .col(col)) sfu_instance (
       .clk(clk), .reset(reset), .acc(acc), .relu_off(relu_off),
-      .psum_in(pmem_q), .sfp_out(sfp_out));
+      .psum_in(sfu_in), .sfp_out(sfp_out));
 
-  assign pmem_d = sfu_wb ? sfp_out : ofifo_out;
+  // PMEM write data: OS -> ReLU'd drain word; WS -> OFIFO psum or SFU result (as Part 1)
+  assign pmem_d = mode ? sfp_out : (sfu_wb ? sfp_out : ofifo_out);
 
 endmodule

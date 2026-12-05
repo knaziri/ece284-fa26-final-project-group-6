@@ -5,7 +5,7 @@
 // drains south, ReLUs with the in-core sfu, writes PMEM, checks vs the NumPy golden.
 // Dims read at runtime from meta.txt. Memory-loading cycles are INCLUDED in both modes.
 `timescale 1ns/1ps
-module os_core2_tb;
+module os_core_tb;
   parameter bw=4, psum_bw=16, col=8, row=8, WAW=13;
 
   // core_recfg driver signals

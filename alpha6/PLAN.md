@@ -1,11 +1,11 @@
-# Alpha 6 — WS ↔ OS Reconfigurable 8×8 Array: Design & Plan
+# Alpha 6: WS ↔ OS Reconfigurable 8×8 Array (Design & Plan)
 
 **Goal (from the spec's +alpha list):** one 8×8 PE array with a runtime **mode** input that
 reconfigures between **weight-stationary (WS)** and **output-stationary (OS)** dataflow.
 
-- **WS mode** must be behaviourally identical to `hardware/verilog` — it reproduces the Part 1
+- **WS mode** must be behaviourally identical to `hardware/verilog`, it reproduces the Part 1
   `core_tb.v` result **bit-exact** (same psum.txt / out.txt golden, same 2078-cycle schedule).
-- **OS mode**: each PE holds one output's accumulator — **rows = output positions, columns = output
+- **OS mode**: each PE holds one output's accumulator: **rows = output positions, columns = output
   channels**. Activations stream from the **west**, weights from the **north**, both skewed; the
   per-PE accumulators are **drained** south at the end; ReLU via the same SFU.
 
@@ -67,10 +67,10 @@ OS dataflow (output stationary):
   Drain phase: switch PEs to "shift south"; each column becomes an 8-deep shift
   register of accumulators; one output position (8 channels) exits the bottom per
   cycle, into the same OFIFO -> SFU(ReLU) -> PMEM path. K is fully reduced in the
-  array, so there is NO per-kij psum spill — PMEM sees each output exactly once.
+  array, so there is NO per-kij psum spill: PMEM sees each output exactly once.
 ```
 
-### PE (`mac_tile_recfg`) — adds OS without disturbing WS
+### PE (`mac_tile_recfg`): adds OS without disturbing WS
 - **Ports added:** `mode` (0=WS,1=OS), north weight in/out `in_n_w`/`out_s_w` (`bw` wide), and the
   OS phase is encoded on the existing `inst_w` (`[1]=execute`, `[0]=load`) plus a new `drain` line.
 - **mode=0 (WS):** the datapath is the *unmodified* original (`a_q`, `b_q` load, combinational
@@ -80,10 +80,10 @@ OS dataflow (output stationary):
     `acc_q <= acc_q + a_q*w_q`.
   - *drain*: `acc_q <= in_n` (16-bit psum bus from the PE above); `out_s = acc_q`. Top-row `in_n`=0.
   - `acc_q` is cleared by `reset` between output tiles (weights are re-streamed each tile, so unlike
-    WS, reset between tiles is free — there is no stationary weight to preserve).
+    WS, reset between tiles is free, there is no stationary weight to preserve).
 
 ### Feeders
-- **West (activations):** reuse `l0` (already skews one row per cycle — exactly the `+r` row skew).
+- **West (activations):** reuse `l0` (already skews one row per cycle, exactly the `+r` row skew).
 - **North (weights):** new `l0n` = a per-**column** transpose of `l0` (copy of `l0.v`/`fifo_depth64`
   wired across columns) to produce the `+c` column skew. Lives only in the OS path.
 - **Drain → OFIFO → SFU → PMEM:** reuse `ofifo`/`sfu` unchanged; in OS the SFU runs a 1-cycle
@@ -109,13 +109,13 @@ OS dataflow (output stationary):
 
 Expected: **OS wins on PSUM traffic** (≈1× vs WS's ≈9–10×) for these 9-tap layers; **WS wins on
 weight traffic** when a weight set is reused across many positions. Cycle totals depend on the
-tile/skew overhead — reported per layer from real runs.
+tile/skew overhead, reported per layer from real runs.
 
 ---
 
 ## 4. Verification plan (every number from a run)
 
-1. **WS bit-exact:** copied `core_tb.v` driving the `mode=0` core reproduces Part 1 — psum.txt all
+1. **WS bit-exact:** copied `core_tb.v` driving the `mode=0` core reproduces Part 1: psum.txt all
    match, out.txt 16/16 match, total 2078, "No error".
 2. **OS bit-exact**, against a NumPy integer golden (same quantized int domain as `dump_acts.py`):
    - features[27] (8→8, 16 real positions, 9 kij).
@@ -126,7 +126,7 @@ tile/skew overhead — reported per layer from real runs.
    PMEM reads/writes; PSUM words moved. Collated in `software/measure.py` → README table.
 4. **Regressions unchanged (all must still pass):** `hardware/core_tb.v`, Alpha 1 (`tb/alpha1_cfg.v`),
    Alpha 2 (`tb/core_alpha2_tb.v`), Alpha 4 (`run_tiled.sh` 8×8/16×16/20×12/32×32), Alpha 5
-   `run_a5.sh bypass`, and the Part 2 regression — Alpha 6 only adds files under `alpha6/`.
+   `run_a5.sh bypass`, and the Part 2 regression, Alpha 6 only adds files under `alpha6/`.
 
 ## 5. Build order (commit at each step)
 1. This PLAN.md. 2. Copy WS RTL into `alpha6/hardware/verilog`, add `mode` ports (WS path identical),

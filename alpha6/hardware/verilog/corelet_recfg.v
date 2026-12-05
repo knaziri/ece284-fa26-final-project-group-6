@@ -38,11 +38,15 @@ module corelet_recfg (clk, reset, mode, inst, drain, os_en,
       .clk(clk), .in(l0_in), .out(l0_out), .rd(l0_rd), .wr(l0_wr),
       .o_full(l0_full), .reset(reset), .o_ready(l0_ready));
 
-  // OS feeders (skew buffers): west = activation stream, north = weight stream
+  // OS feeders (skew buffers): west = activation stream, north = weight stream.
+  // The skew enable trails os_en (array execute) by one cycle, because the SRAM read
+  // data arrives one cycle after its address — so array execute leads the data by one.
+  reg os_en_q;
+  always @(posedge clk) os_en_q <= reset ? 1'b0 : os_en;
   wire [row*bw-1:0] sk_w;
   wire [col*bw-1:0] sk_n;
-  skew_buf #(.bw(bw), .n(row)) skew_west  (.clk(clk), .reset(reset), .en(os_en), .in(l0_in), .out(sk_w));
-  skew_buf #(.bw(bw), .n(col)) skew_north (.clk(clk), .reset(reset), .en(os_en), .in(wn_in), .out(sk_n));
+  skew_buf #(.bw(bw), .n(row)) skew_west  (.clk(clk), .reset(reset), .en(os_en_q), .in(l0_in), .out(sk_w));
+  skew_buf #(.bw(bw), .n(col)) skew_north (.clk(clk), .reset(reset), .en(os_en_q), .in(wn_in), .out(sk_n));
 
   // array inputs: mode selects WS (stationary/L0) vs OS (skewed streams)
   wire [row*bw-1:0]      array_in_w   = mode ? sk_w : l0_out;

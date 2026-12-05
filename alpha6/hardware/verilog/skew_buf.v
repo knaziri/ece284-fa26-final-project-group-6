@@ -30,8 +30,8 @@ module skew_buf (clk, reset, en, in, out);
   genvar i;
   generate
     for (i=0; i<n; i=i+1) begin : tap
-      if (i==0) assign out[bw-1:0] = in[bw-1:0];             // lane 0: delay 0 (passthrough)
-      else      assign out[bw*(i+1)-1 -: bw] = sr[i][i-1];   // lane i: delay i
+      if (i==0) assign out[bw-1:0] = en ? in[bw-1:0] : {bw{1'b0}};  // lane 0: delay 0, gated (no X leak)
+      else      assign out[bw*(i+1)-1 -: bw] = sr[i][i-1];          // lane i: delay i
     end
   endgenerate
 

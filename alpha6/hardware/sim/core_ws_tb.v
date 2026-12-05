@@ -69,7 +69,7 @@ reg l0_wr;
 reg execute;
 reg load;
 reg [8*30:1] stringvar;
-reg [8*30:1] w_file_name;
+reg [8*64:1] w_file_name;
 wire ofifo_valid;
 wire [col*psum_bw-1:0] sfp_out;
 
@@ -142,7 +142,7 @@ initial begin
   $dumpfile("core_ws_tb.vcd");
   $dumpvars(0,core_ws_tb);
 
-  x_file = $fopen("activation_tile0.txt", "r");
+  x_file = $fopen("../../../hardware/activation_tile0.txt", "r");
   // Following three lines are to remove the first three comment lines of the file
   x_scan_file = $fscanf(x_file,"%s", captured_data);
   x_scan_file = $fscanf(x_file,"%s", captured_data);
@@ -182,15 +182,15 @@ initial begin
   for (kij=0; kij<9; kij=kij+1) begin  // kij loop
 
     case(kij)
-     0: w_file_name = "weight_itile0_otile0_kij0.txt";
-     1: w_file_name = "weight_itile0_otile0_kij1.txt";
-     2: w_file_name = "weight_itile0_otile0_kij2.txt";
-     3: w_file_name = "weight_itile0_otile0_kij3.txt";
-     4: w_file_name = "weight_itile0_otile0_kij4.txt";
-     5: w_file_name = "weight_itile0_otile0_kij5.txt";
-     6: w_file_name = "weight_itile0_otile0_kij6.txt";
-     7: w_file_name = "weight_itile0_otile0_kij7.txt";
-     8: w_file_name = "weight_itile0_otile0_kij8.txt";
+     0: w_file_name = "../../../hardware/weight_itile0_otile0_kij0.txt";
+     1: w_file_name = "../../../hardware/weight_itile0_otile0_kij1.txt";
+     2: w_file_name = "../../../hardware/weight_itile0_otile0_kij2.txt";
+     3: w_file_name = "../../../hardware/weight_itile0_otile0_kij3.txt";
+     4: w_file_name = "../../../hardware/weight_itile0_otile0_kij4.txt";
+     5: w_file_name = "../../../hardware/weight_itile0_otile0_kij5.txt";
+     6: w_file_name = "../../../hardware/weight_itile0_otile0_kij6.txt";
+     7: w_file_name = "../../../hardware/weight_itile0_otile0_kij7.txt";
+     8: w_file_name = "../../../hardware/weight_itile0_otile0_kij8.txt";
     endcase
 
 
@@ -357,7 +357,7 @@ initial begin
 
 
   ////////// Psum check (expected PMEM content after all kij) /////////
-  psum_file = $fopen("psum.txt", "r");
+  psum_file = $fopen("../../../hardware/psum.txt", "r");
   psum_scan_file = $fscanf(psum_file,"%s", answer);
   psum_scan_file = $fscanf(psum_file,"%s", answer);
   psum_scan_file = $fscanf(psum_file,"%s", answer);
@@ -380,8 +380,8 @@ initial begin
 
 
   ////////// Accumulation /////////
-  out_file = $fopen("out.txt", "r");
-  acc_file = $fopen("acc_add.txt", "r");   // missing in the original template
+  out_file = $fopen("../../../hardware/out.txt", "r");
+  acc_file = $fopen("../../../hardware/acc_add.txt", "r");   // missing in the original template
 
   // Following three lines are to remove the first three comment lines of the file
   out_scan_file = $fscanf(out_file,"%s", answer);
@@ -461,7 +461,7 @@ initial begin
 
   ////////// Read back the stored ReLU results and check /////////
   // load each stored word into the SFU and look at it with ReLU bypassed
-  out_file = $fopen("out.txt", "r");
+  out_file = $fopen("../../../hardware/out.txt", "r");
   out_scan_file = $fscanf(out_file,"%s", answer);
   out_scan_file = $fscanf(out_file,"%s", answer);
   out_scan_file = $fscanf(out_file,"%s", answer);

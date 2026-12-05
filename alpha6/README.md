@@ -38,7 +38,7 @@ and given a `mode` port. See `PLAN.md` for the design.
 ## Results: measured, every layer bit-exact in both modes
 
 Conv 3×3, pad 1, stride 1 on a 4×4 map (`K = Cin·9`). Matched random data per layer (features[29]
-is real dumped data). WS = `core_ws_tiled_tb` on `core_recfg` mode=0; OS = `os_core2_tb` on
+is real dumped data). WS = `core_ws_tiled_tb` on `core_recfg` mode=0; OS = `os_core_tb` on
 `core_recfg` mode=1. **Reads** = streaming activation+weight SRAM reads; **load** = clocked SRAM
 preload words; **PSUM traffic** = PMEM words written+read.
 
@@ -83,7 +83,7 @@ preload words; **PSUM traffic** = PMEM words written+read.
 - **WS = Part 1**: `core_ws_tb.v` (copied `core_tb.v` on `core_recfg` mode=0) → psum all match,
   16/16 outputs, total **2078**.
 - **OS array math**: `os_array_tb.v` (K=1/5/72), `os_skew_tb.v` with `skew_buf` feeders (K=72).
-- **OS layers through the integrated core** (`os_core2_tb.v`, NumPy golden from `os_gen.py`):
+- **OS layers through the integrated core** (`os_core_tb.v`, NumPy golden from `os_gen.py`):
   features[27], tiled 8×8/16×16/20×12/32×32, **features[29] 8→512 (1024 outputs)**, all bit-exact.
 - **WS layers** (`core_ws_tiled_tb.v` on `core_recfg` mode=0): all five configs incl. **features[29]
   8→512, 0 errors** (run sequentially in an isolated directory; an earlier "failure" was a
@@ -109,5 +109,5 @@ cd alpha6/hardware/sim
 ./run.sh                                          # WS Part-1 repro + OS array/skew checks
 PYTHON=<python-with-numpy> ./run.sh sweep <act.npy> <weight.npy> <cin> <cout>   # one matched layer
 ```
-`software/os_gen.py` (im2col + golden), `gen_tiled.py` (WS tiled stimulus),
+`software/os_gen.py` (im2col + golden), `gen_tiled.py` (WS tiled stimulus, reused from alpha4/software),
 `gen_rand_npy.py` (shared random data), `PLAN.md` (design).

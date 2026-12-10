@@ -302,10 +302,12 @@ added after the poster session.
 \paragraph{Result.}
 On CIFAR-10 test image 0 of the grp-2 group-lasso trained model (\file{finetune\_gl2.py}, a 2-channel
 extension of Alpha 3), 92.2\% of the 2-channel groups are zero, so the layer stores 4 words (2 mask +
-2 data) instead of the 16 a padding-free design stores, a 75\% smaller activation footprint; over the
-full test set the grp-2 model averages 77\%. The decompressed path is bit-exact: all 324 psum words
-and 16 ReLU outputs match the uncompressed golden. On the untrained model only 22.1\% of groups are
-zero, so the saving comes from the group-lasso model, not the decompressor alone. The decompressor
+2 data) instead of the 16 a padding-free design stores, a 75\% smaller activation footprint; averaged
+over 8 test images the memory saving is 77\% (3.6 of 16 words). Across the full test set 90.3\% of the
+grp-2 model's 2-channel groups are zero, and it reaches 90.01\% test accuracy versus 91.93\% for the
+baseline (same measurement script). The decompressed path is bit-exact: all 324 psum words and 16 ReLU
+outputs match the uncompressed golden. On the baseline model (without the 2-channel penalty) only
+22.1\% of groups are zero, so the saving comes from the group-lasso model, not the decompressor alone. The decompressor
 holds the mask stream in registers and is sized for the 16 real positions of \texttt{features[27]}; a
 larger feature map would need a wider mask buffer or a streaming reload. Only the activation path is
 compressed; weights load as in Part 1.
@@ -316,7 +318,7 @@ compressed; weights load as in Part 1.
 
 \paragraph{Idea.}
 One $8\times8$ array with a runtime \texttt{mode} input reconfigures between weight-stationary (WS) and
-output-stationary (OS); both modes share the same mapped core. WS is the verbatim Part 1 path. In OS
+output-stationary (OS); both modes share the same core. WS is the verbatim Part 1 path. In OS
 each PE holds one output's accumulator (rows are output positions, columns are output channels); the
 activation and weight streams enter the west and north edges through skew buffers so that $a[r][k]$ and
 $w[k][c]$ meet at PE $[r][c]$ on the same cycle, the whole contraction $K=C_\text{in}\cdot9$ reduces

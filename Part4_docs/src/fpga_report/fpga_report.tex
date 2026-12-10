@@ -1,0 +1,138 @@
+% FPGA report (Project Part 1, Step 5), one page. Build: pdflatex fpga_report.tex (twice).
+% Every number is taken from the Quartus reports in
+% Part1_Vanilla/hardware/quartus/output_files/ (corelet.sta.rpt, corelet.fit.rpt, corelet.pow.rpt).
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{mathptmx}
+\usepackage[scaled=0.82]{inconsolata}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,skip=3pt,justification=raggedright,singlelinecheck=false}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\textfloatsep}{8pt}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\tnote}[1]{\par\vspace{2pt}{\footnotesize #1}}
+\pagestyle{empty}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries FPGA Mapping Report: 8$\times$8 Systolic Array (Vanilla)}\\[4pt]
+{\large ECE 284 FA26 Final Project, Part 1 Step 5 \quad\textbullet\quad Group 6}\\[3pt]
+{\small Emir Bayer, Kavon Naziri, Orion Locke, Suyu Chen, Xu Lu, Yi Sun, Yusuf Baran}
+\end{center}
+\vspace{-2pt}
+\hrule
+\vspace{8pt}
+
+\begin{minipage}{\textwidth}
+\captionof{table}{Mapping result of \file{corelet.v} (L0 FIFO, MAC array, output FIFO, SFU; the SRAMs are not mapped).}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llp{0.50\textwidth}@{}}
+\toprule
+Parameter & Value & Source or formula \\
+\midrule
+Device & EP4CGX150DF31I7AD & Cyclone IV GX \\
+Tool & Quartus Prime 19.1 Lite & default settings, \file{setup.tcl} \\
+Clock constraint & 8.000 ns (125 MHz) & \file{corelet.sdc}, met at every corner \\
+\midrule
+Fmax & 127.57 MHz & timing report, slow 1.2 V 100 $^\circ$C model \\
+Switching activity & 20\% & input toggle rate, vectorless estimation \\
+PVT corner & ss, 1.2 V, 100 $^\circ$C & \\
+Thermal dynamic power & 298.93 mW & power report, core dynamic, at 125 MHz \\
+Total logic elements & 17,325 & fitter report \\
+Total registers & 12,099 & fitter report \\
+Total operations per cycle & 128 & 64 MAC units $\times$ (1 multiplication $+$ 1 addition) \\
+\midrule
+GOPs/s & 16.33 & $128 \times 127.57$ MHz \\
+TOPs/W & 0.0546 & $16.33$ GOPs/s $\div$ $298.93$ mW \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\vspace{14pt}
+
+\begin{minipage}[t]{0.56\textwidth}
+\captionof{table}{Timing by corner.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Corner & Fmax & Setup slack & Hold slack \\
+\midrule
+Slow, 1.2 V, 100 $^\circ$C   & 127.57 MHz & $+0.161$ ns & $+0.381$ ns \\
+Slow, 1.2 V, $-40$ $^\circ$C & 140.61 MHz & $+0.888$ ns & $+0.314$ ns \\
+Fast, 1.2 V, $-40$ $^\circ$C &            & $+4.211$ ns & $+0.162$ ns \\
+\bottomrule
+\end{tabular*}
+
+\vspace{14pt}
+\captionof{table}{The two longest paths, slow 1.2 V 100 $^\circ$C corner.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rp{0.80\textwidth}@{}}
+\toprule
+Delay & Path \\
+\midrule
+7.84 ns & read pointer of an L0 row FIFO $\rightarrow$ 64:1 read mux $\rightarrow$ input register of the first tile in the row \\
+\addlinespace[3pt]
+7.80 ns & weight register of a bottom-row tile $\rightarrow$ multiplier $\rightarrow$ adder $\rightarrow$ data register of the output FIFO \\
+\bottomrule
+\end{tabular*}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.39\textwidth}
+\captionof{table}{Total thermal power at 125 MHz.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Part & Power & Share \\
+\midrule
+Core dynamic & 298.93 mW & 48\% \\
+Core static  & 120.34 mW & 19\% \\
+I/O (455 pins) & 200.12 mW & 32\% \\
+\midrule
+Total        & 619.40 mW & \\
+\bottomrule
+\end{tabular*}
+
+\vspace{14pt}
+\captionof{table}{Core dynamic power by cell type.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Cell type & Power & Share \\
+\midrule
+Register cells       & 108.80 mW & 36\% \\
+Clock network        & 104.78 mW & 35\% \\
+Combinational cells  &  75.61 mW & 25\% \\
+Routing to I/O cells &   9.74 mW &  3\% \\
+\midrule
+Total                & 298.93 mW & \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\vspace{14pt}
+
+\begin{minipage}{\textwidth}
+\captionof{table}{Area and core dynamic power by block.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Block & Logic elements & Share & Registers & Share & Dynamic power \\
+\midrule
+Output FIFO (8 $\times$ 64 words $\times$ 16 bits) & 8,955 & 52\% & 8,305 & 69\% & 59.74 mW \\
+MAC array (64 tiles)                               & 3,637 & 21\% & 1,497 & 12\% & 58.48 mW \\
+L0 FIFO (8 $\times$ 64 words $\times$ 4 bits)      & 3,216 & 19\% & 2,168 & 18\% & 28.17 mW \\
+Special function unit                              &   260 &  2\% &   129 &  1\% &  6.52 mW \\
+Top level of \file{corelet}                        & 1,409 &  8\% &     0 &  0\% &          \\
+\midrule
+Total                                              & 17,325 &      & 12,099 &     &          \\
+\bottomrule
+\end{tabular*}
+\tnote{Block power includes the routing of the block. Both FIFOs are built from registers and use no memory block.
+The multipliers (4$\times$4 bits) use no embedded multiplier.}
+\end{minipage}
+
+\vfill
+{\footnotesize Reports: \file{Part1\_Vanilla/hardware/quartus/output\_files/}.}
+
+\end{document}

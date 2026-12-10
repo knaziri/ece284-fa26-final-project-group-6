@@ -6,7 +6,7 @@
 #   conv : conventional baseline, 8 passes per weight set -> conv.vvp, conv.log
 #   both : (default) both, in parallel
 #
-# Needs ../../out/ from part2/python/gen_files.py and Icarus Verilog (iverilog, vvp) on PATH.
+# Needs ../../../software/part2/out/ from software/part2/gen_files.py and Icarus Verilog (iverilog, vvp) on PATH.
 # Each run takes a few minutes; the console only shows the summary lines, the full output is in *.log.
 set -e
 cd "$(dirname "$0")"

@@ -30,14 +30,14 @@ irun                                   # vvp compiled
 
 ## Development tree (original layout)
 
-The folders `hardware/`, `software/`, `part2/`, `alpha3/` to `alpha6/` and `figs/` are the layout the team worked in. They stay here until every part has been moved into the folders above.
+The folders `hardware/`, `software/`, `alpha3/` to `alpha6/` and `figs/` are the layout the team worked in. They stay here until every part has been moved into the folders above.
 
 Index of the development tree: every number below is taken from the linked doc (run the command to reproduce):
 
 | Spec item | Folder | Doc | Verify command | Headline result |
 |---|---|---|---|---|
 | **Part 1** (Steps 1–5): squeezed `features[27]` 8→8 on the array | `hardware/`, `software/` | [hardware/README.md](hardware/README.md), [software/README.md](software/README.md) | `cd hardware && iverilog -g2012 -o sim.vvp -c filelist core_tb.v && vvp sim.vvp` | 324 psum + 16/16 output maps match golden, **2078 cycles, 0 errors**; model `best_prec 92.15%` |
-| **Part 2**: differential video-frame processing | `part2/` | [part2/README.md](part2/README.md), [part2/ANALYSIS.md](part2/ANALYSIS.md) | `cd part2/hardware/sim && ./run_sim.sh both` | **5 passes vs 8**; total **67,946 vs 105,356 cycles (1.55×)**, bit-exact (0 errors) |
+| **Part 2**: differential video-frame processing | `hardware/part2/`, `software/part2/` | [hardware/part2/README.md](hardware/part2/README.md), [hardware/part2/ANALYSIS.md](hardware/part2/ANALYSIS.md) | `cd software/part2 && python gen_files.py && cd ../../hardware/part2/sim && ./run_sim.sh both` | **5 passes vs 8**; total **67,946 vs 105,356 cycles (1.55×)**, bit-exact (0 errors) |
 | **Alpha 1**: pipelining | `hardware/` (`tb/alpha1_cfg.v`) | [hardware/Alpha1-Pipelining.md](hardware/Alpha1-Pipelining.md) | `cd hardware && iverilog -o c -c filelist core_tb.v tb/alpha1_cfg.v && vvp c` | Fmax **127.57 → 192.83 MHz (+51%)**, +2% LEs, bit-exact |
 | **Alpha 2**: two-level activation/weight sparsity | `hardware/` (`tb/core_alpha2_tb.v`) | [hardware/Alpha2-Sparsity.md](hardware/Alpha2-Sparsity.md) | `cd hardware && iverilog -g2012 -o s.vvp -c filelist tb/core_alpha2_tb.v && vvp s.vvp` | active MACs **−84.8%**, cycles **2078 → 1451 (1.43×)**; with A1, latency **16.29 → 7.52 µs (2.17×)**; 0 errors |
 | **Alpha 3**: group-lasso sparsity training | `alpha3/` | [alpha3/README.md](alpha3/README.md) | `cd alpha3/hardware && python run_hw.py --ckpt ../software/result/gl_0.01/checkpoint.pth.tar --tag gl_0.01` (checkpoint from training; see alpha3/README.md) | λ=1e-2, **90.77%** acc, 59% all-zero vectors → cycles **1451 → 1164 (−20%)**, bit-exact (RTL unchanged) |

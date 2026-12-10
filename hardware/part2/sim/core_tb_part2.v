@@ -17,11 +17,11 @@
 //     sfp_out is compared with golden/y*.txt after every output, and the stored results
 //     in PMEM are checked again at the end
 //   - per-stage cycle counts printed at the end
-// Data files come from part2/python/gen_files.py (DATA_DIR, default ../../out/).
+// Data files come from software/part2/gen_files.py (DATA_DIR, default ../../../software/part2/out/).
 `timescale 1ns/1ps
 
 `ifndef DATA_DIR
-`define DATA_DIR "../../out/"
+`define DATA_DIR "../../../software/part2/out/"
 `endif
 
 module core_tb;

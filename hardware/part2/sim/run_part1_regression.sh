@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Run the group's Part 1 testbench (hardware/core_tb.v + its data files) on the Part 2 RTL.
-# Usage: ./run_part1_regression.sh [path to the group's hardware/ folder]
+# Usage: ./run_part1_regression.sh [path to the group's hardware/ folder, default ../..]
 # Work files go to part1_regression/ (not committed); the log is written to part1_regression.log here.
 set -e
 cd "$(dirname "$0")"
 HW=${1:-}
 if [[ -z $HW ]]; then
-  for c in ../../../hardware ../../../ece284-fa26-final-project-group-6/hardware; do
+  for c in ../..; do
     [[ -f $c/core_tb.v ]] && HW=$c && break
   done
 fi

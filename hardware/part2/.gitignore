@@ -1,0 +1,4 @@
+# Simulation build products and work folders (logs are kept)
+sim/*.vvp
+sim/*.vcd
+sim/part1_regression/

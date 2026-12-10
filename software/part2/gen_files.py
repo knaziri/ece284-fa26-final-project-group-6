@@ -30,14 +30,12 @@ import numpy as np
 import ref_model as rm
 
 HERE = Path(__file__).resolve().parent
-# X0..X3: part2/data/ (inside the group repo) or ../differential_input_batch (local working folder)
-DEFAULT_BATCH = next((d for d in (HERE.parent / "data", HERE.parents[1] / "differential_input_batch")
-                      if (d / "X0.txt").exists()), HERE.parent / "data")
-DEFAULT_OUT = HERE.parent / "out"
-# Part 1 hardware/ folder (holds weight_itile0_otile0_kij*.txt): <repo>/hardware when part2/ sits in
-# the group repo, or the cloned repo next to part2/ in the local working folder
-PART1_HW_CANDIDATES = [HERE.parents[1] / "hardware",
-                       HERE.parents[1] / "ece284-fa26-final-project-group-6" / "hardware"]
+# X0..X3: data/ next to this script (software/part2/data)
+DEFAULT_BATCH = HERE / "data"
+DEFAULT_OUT = HERE / "out"
+# Part 1 hardware/ folder (holds weight_itile0_otile0_kij*.txt): <repo>/hardware.
+# This script is in <repo>/software/part2.
+PART1_HW_CANDIDATES = [HERE.parents[1] / "hardware"]
 
 
 # ----------------------------------------------------------------------------- writers

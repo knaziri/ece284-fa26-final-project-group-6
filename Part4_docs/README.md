@@ -15,7 +15,6 @@ Reports and poster of Team Group6.
 
 - Written: Section 5 (FPGA Mapping) and Section 7.1 (Alpha 1: Pipelining). Together they take less than one page.
 - Every other section is a heading with a red "To be written." marker (`\pending` in `report.tex`). Remove each marker when the section is filled in.
-- Section 8 is for work added after the poster session, which the course asks to be named explicitly.
 
 Build, from `src/report/`:
 

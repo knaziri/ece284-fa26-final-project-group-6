@@ -148,12 +148,10 @@ parameter of \file{corelet} with a default of 0, which gives the vanilla design.
 \end{figure}
 
 \paragraph{Correctness.}
-R1 delays the data together with its \file{load} and \file{execute} flags. R2 delays every row by the
-same cycle, so the partial sum from the row above still meets the product of the same input, and the
-valid flag is delayed with it. R3 registers the partial sum together with its write enable. The array
-is therefore three cycles later in total and not one cycle per row: 54 cycles instead of 51 for the 36
-inputs of one kernel position. The control sequence of the testbench does not change. With the
-registers on, all 324 partial sums and all 16 outputs match, and so do all 8 on/off combinations.
+Each register delays its data together with the control flags that travel with it. R2 delays every
+row by the same cycle, so the array is only three cycles later in total, not one cycle per row. The
+testbench sequence is unchanged, and every partial sum and output still matches for all on/off
+combinations of the registers.
 
 \begin{table}[t]
 \centering
@@ -178,12 +176,10 @@ the clock constraint of each design.}
 \end{table}
 
 \paragraph{Result.}
-Fmax rises in three steps: 130.91\,MHz with R1 alone ($+3\%$, the second path remains), 147.82\,MHz
-with R1 and R3 ($+16\%$, the limit moves to the multiply and add inside the tiles), and 192.83\,MHz
-with all three ($+51\%$). Table~\ref{tab:alpha1} compares the two end points. Throughput grows by 51\%
-for 2.4\% more logic elements and 6.1\% more registers. Dynamic power grows less than the clock
-frequency, so TOPs/W improves by 9\%. The critical path of the pipelined design (5.19\,ns) is the read
-mux of the L0 FIFO, so a further gain needs a different FIFO and not more registers in the array.
+Table~\ref{tab:alpha1} compares the two designs. All three registers are needed: R1 alone leaves the
+second path, and R1 with R3 moves the limit into the tiles. Fmax rises by about half for a small area
+cost, and TOPs/W also improves because power grows less than the clock frequency. The limit is now
+the read mux of the L0 FIFO.
 
 \subsection{Alpha 2: Sparsity-Aware Acceleration}
 \label{sec:alpha2}

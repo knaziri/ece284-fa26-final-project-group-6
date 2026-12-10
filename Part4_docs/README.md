@@ -1,6 +1,6 @@
 # Part4_docs
 
-Reports and poster of Team Group6.
+Reports and poster of Group 6.
 
 | File | Status |
 |---|---|

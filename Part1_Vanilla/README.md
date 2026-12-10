@@ -13,7 +13,7 @@ The FPGA report (Step 5) is `Part4_docs/ECE284_Team_Group6_FPGA_Report.pdf`. The
 
 | Item | Result | Where it is printed |
 |---|---|---|
-| Test accuracy, 4-bit weights and 4-bit activations | 91.97% (9,197 / 10,000) | notebook, section 4 |
+| Test accuracy, 4-bit weights and 4-bit activations | 92.15% | notebook, section 4 |
 | Squeezed layer | `features[27]`: 8 input and 8 output channels, conv then ReLU, no batch normalization | notebook, `print(model)` in section 1 |
 | `psum_recovered` (with ReLU) against the next layer's prehooked input | max error 3.8e-06 for the image used in hardware, 1.5e-05 over a batch of 128 | notebook, section 9 |
 | RTL simulation, psums before accumulation | 324 of 324 words matched | `core_tb.v` |

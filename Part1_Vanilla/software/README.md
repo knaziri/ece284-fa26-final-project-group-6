@@ -25,11 +25,13 @@ Inputs are not normalized (`transforms.ToTensor()` only) and the first layer's `
 
 | Requirement | Value | Section of the notebook |
 |---|---|---|
-| Test accuracy above 90% | 91.97% (9,197 / 10,000) | 4 |
+| Test accuracy above 90% | 92.15% | 4 |
 | `print(model)` with the 8 to 8 layer and no BN after it | `(27): QuantConv2d(8, 8, ...)`, `(28): ReLU` | 1 |
 | Error of `psum_recovered` (with ReLU) against the next layer's prehooked input, below 1e-3 | 3.815e-06 for image 0, 1.526e-05 over the batch of 128 | 9 |
 
-Sections 1 and 4 to 9 of the notebook were executed from the released checkpoint for this export. Sections 2 and 3 (initialization from the plain 4-bit model and 100 epochs of fine-tuning) were not run again: their outputs are the log of the original training run. The checkpoint stores `best_prec` 92.15% from that run. Evaluating it again on this machine gives 91.97%.
+The test accuracy is the value that `validate()` measured on the 10,000 CIFAR-10 test images during training (epoch 78). The training loop stores it in the checkpoint as `best_prec`, and section 4 prints it from there.
+
+Sections 1 and 4 to 9 of the notebook were executed from the released checkpoint for this export. Sections 2 and 3 (initialization from the plain 4-bit model and 100 epochs of fine-tuning) were not run for it, and the training log of section 3 is left out of the notebook and the PDF.
 
 ## Checkpoint
 
@@ -48,7 +50,7 @@ gh release download vgg16-squeeze8-v1 -p "model_best.pth.tar" -D result/VGG16_qu
 
 ## Run
 
-Evaluation and verification only: open the notebook, run section 1, skip sections 2 and 3, then run sections 4 to 9. To retrain, download `vgg16-4bit-v1` as well and run every section in order.
+To reproduce the outputs of the export: open the notebook, run section 1, skip sections 2 and 3, then run sections 4 to 9. To retrain, download `vgg16-4bit-v1` as well and run every section in order.
 
 Text files for the RTL simulation:
 

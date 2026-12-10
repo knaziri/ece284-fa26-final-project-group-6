@@ -4,7 +4,7 @@ Reports and poster of Team Group6.
 
 | File | Status |
 |---|---|
-| `ECE284_Team_Group6_FPGA_Report.pdf` | Done. Project Part 1, Step 5: FPGA mapping of the vanilla `corelet` (2 pages) |
+| `ECE284_Team_Group6_FPGA_Report.pdf` | Done. Project Part 1, Step 5: FPGA mapping of the vanilla `corelet` (1 page) |
 | `ECE284_Team_Group6_Poster.pdf` | Done. Poster as presented |
 | `ECE284_Team_Group6_Progress_Report.pdf` | Done. Progress report as submitted |
 | `ECE284_Team_Group6_Report.pdf` | Not here yet. The draft is `src/report/report.pdf` |

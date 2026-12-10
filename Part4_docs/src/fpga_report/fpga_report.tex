@@ -1,28 +1,24 @@
-% FPGA report (Project Part 1, Step 5). Build: pdflatex fpga_report.tex (twice).
+% FPGA report (Project Part 1, Step 5), one page. Build: pdflatex fpga_report.tex (twice).
 % Every number is taken from the Quartus reports in
 % Part1_Vanilla/hardware/quartus/output_files/ (corelet.sta.rpt, corelet.fit.rpt, corelet.pow.rpt).
 \documentclass[10pt,letterpaper]{article}
 \usepackage[T1]{fontenc}
-\usepackage[margin=0.95in]{geometry}
+\usepackage[margin=0.9in]{geometry}
 \usepackage{mathptmx}
 \usepackage[scaled=0.82]{inconsolata}
 \usepackage{microtype}
 \usepackage{booktabs}
-\usepackage{tabularx}
 \usepackage{array}
 \usepackage{caption}
-\usepackage{enumitem}
-\usepackage{titlesec}
 \usepackage[hidelinks]{hyperref}
 
-\captionsetup{font=small,labelfont=bf,skip=4pt}
-\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
-\titlespacing*{\section}{0pt}{10pt}{4pt}
-\setlist{nosep,leftmargin=1.4em}
+\captionsetup{font=small,labelfont=bf,skip=3pt,justification=raggedright,singlelinecheck=false}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{4pt}
+\setlength{\parskip}{3pt}
+\setlength{\textfloatsep}{8pt}
 \newcommand{\file}[1]{\texttt{#1}}
-\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcommand{\tnote}[1]{\par\vspace{2pt}{\footnotesize #1}}
+\pagestyle{empty}
 
 \begin{document}
 
@@ -33,96 +29,93 @@
 \end{center}
 \vspace{-2pt}
 \hrule
-\vspace{4pt}
+\vspace{8pt}
 
-\section{Design and flow}
-
-The mapped design is \file{corelet.v}: the L0 FIFO, the 8$\times$8 weight-stationary MAC array (4-bit signed
-weights, 4-bit unsigned activations, 16-bit partial sums), the output FIFO and the special function unit
-(accumulation and ReLU). The two SRAMs of \file{core.v} are outside \file{corelet.v} and are not mapped.
-
-\begin{itemize}
-\item \textbf{Device and tool:} Cyclone IV GX EP4CGX150DF31I7AD, Quartus Prime 19.1 Lite (build 670).
-\item \textbf{Steps:} analysis and synthesis, place and route, timing analysis and power analysis, all with the
-      default settings of the tool. All 455 ports of \file{corelet} are real pins (90\% of the 508 user pins).
-\item \textbf{Clock constraint:} one clock \file{clk} with a period of 8.000\,ns (125\,MHz). The constraint is
-      met at every corner. Fmax is read from the ``Slow 1200mV 100C Model'' panel of the timing report.
-\item \textbf{Power:} vectorless estimation with a 20\% toggle rate on the input pins, analysed at the
-      125\,MHz clock of the constraint. No simulation activity file was used.
-\item \textbf{Reproduce:} in \file{Part1\_Vanilla/hardware/quartus}, run \file{quartus\_sh -t setup.tcl} and then
-      \file{quartus\_sh -{}-flow compile corelet}. The reports of our run are in \file{output\_files/} there.
-\end{itemize}
-
-\section{Result}
-
-\begin{table}[h]
-\centering
-\caption{Cyclone IV FPGA mapping of the vanilla version.}
-\label{tab:main}
-\begin{tabular}{@{}lr@{}}
+\begin{minipage}{\textwidth}
+\captionof{table}{Mapping result of \file{corelet.v} (L0 FIFO, MAC array, output FIFO, SFU; the SRAMs are not mapped).}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llp{0.50\textwidth}@{}}
 \toprule
-Parameter & Value \\
+Parameter & Value & Source or formula \\
 \midrule
-Fmax & 127.57 MHz \\
-Switching activity (input toggle rate) & 20\% \\
-PVT corner & ss, 1.2 V, 100 $^\circ$C \\
-Thermal dynamic power & 298.93 mW \\
-Total logic elements & 17,325 \\
-Total registers & 12,099 \\
-Total operations per cycle & $8 \times 8 \times 2 = 128$ \\
+Device & EP4CGX150DF31I7AD & Cyclone IV GX \\
+Tool & Quartus Prime 19.1 Lite & default settings, \file{setup.tcl} \\
+Clock constraint & 8.000 ns (125 MHz) & \file{corelet.sdc}, met at every corner \\
 \midrule
-GOPs/s & 16.33 \\
-TOPs/W & 0.0546 \\
+Fmax & 127.57 MHz & timing report, slow 1.2 V 100 $^\circ$C model \\
+Switching activity & 20\% & input toggle rate, vectorless estimation \\
+PVT corner & ss, 1.2 V, 100 $^\circ$C & \\
+Thermal dynamic power & 298.93 mW & power report, core dynamic, at 125 MHz \\
+Total logic elements & 17,325 & fitter report \\
+Total registers & 12,099 & fitter report \\
+Total operations per cycle & 128 & 64 MAC units $\times$ (1 multiplication $+$ 1 addition) \\
+\midrule
+GOPs/s & 16.33 & $128 \times 127.57$ MHz \\
+TOPs/W & 0.0546 & $16.33$ GOPs/s $\div$ $298.93$ mW \\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{tabular*}
+\end{minipage}
 
-\begin{itemize}
-\item \textbf{Total operations:} 64 MAC units, each with one multiplication and one addition per cycle.
-\item \textbf{GOPs/s} $=$ total operations $\times$ Fmax $= 128 \times 127.57$\,MHz $= 16.33$\,GOPs/s.
-\item \textbf{TOPs/W} $=$ GOPs/s $\div$ thermal dynamic power in mW $= 16.33 \div 298.93 = 0.0546$\,TOPs/W.
-\item \textbf{Thermal dynamic power} is the ``Core Dynamic Thermal Power Dissipation'' of the power report.
-      It was estimated at the 125\,MHz constraint, which is 2\% below Fmax.
-\end{itemize}
+\vspace{14pt}
 
-\section{Timing}
-
-\begin{table}[h]
-\centering
-\caption{Timing at the 8.000\,ns constraint.}
-\label{tab:timing}
-\begin{tabular}{@{}lrrr@{}}
+\begin{minipage}[t]{0.56\textwidth}
+\captionof{table}{Timing by corner.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrr@{}}
 \toprule
 Corner & Fmax & Setup slack & Hold slack \\
 \midrule
-Slow, 1.2 V, 100 $^\circ$C & 127.57 MHz & $+0.161$ ns & $+0.381$ ns \\
+Slow, 1.2 V, 100 $^\circ$C   & 127.57 MHz & $+0.161$ ns & $+0.381$ ns \\
 Slow, 1.2 V, $-40$ $^\circ$C & 140.61 MHz & $+0.888$ ns & $+0.314$ ns \\
 Fast, 1.2 V, $-40$ $^\circ$C &            & $+4.211$ ns & $+0.162$ ns \\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{tabular*}
 
-Two paths limit the clock, and both are about 7.8\,ns long:
+\vspace{14pt}
+\captionof{table}{The two longest paths, slow 1.2 V 100 $^\circ$C corner.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rp{0.80\textwidth}@{}}
+\toprule
+Delay & Path \\
+\midrule
+7.84 ns & read pointer of an L0 row FIFO $\rightarrow$ 64:1 read mux $\rightarrow$ input register of the first tile in the row \\
+\addlinespace[3pt]
+7.80 ns & weight register of a bottom-row tile $\rightarrow$ multiplier $\rightarrow$ adder $\rightarrow$ data register of the output FIFO \\
+\bottomrule
+\end{tabular*}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.39\textwidth}
+\captionof{table}{Total thermal power at 125 MHz.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Part & Power & Share \\
+\midrule
+Core dynamic & 298.93 mW & 48\% \\
+Core static  & 120.34 mW & 19\% \\
+I/O (455 pins) & 200.12 mW & 32\% \\
+\midrule
+Total        & 619.40 mW & \\
+\bottomrule
+\end{tabular*}
 
-\begin{enumerate}
-\item \textbf{7.84\,ns:} read pointer of an L0 row FIFO $\rightarrow$ 64:1 read mux $\rightarrow$ input
-      register of the first tile in the row.
-\item \textbf{7.80\,ns:} weight register of a bottom-row tile $\rightarrow$ multiplier $\rightarrow$ adder
-      $\rightarrow$ data register of the output FIFO.
-\end{enumerate}
+\vspace{14pt}
+\captionof{table}{Core dynamic power by cell type.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Cell type & Power & Share \\
+\midrule
+Register cells       & 108.80 mW & 36\% \\
+Clock network        & 104.78 mW & 35\% \\
+Combinational cells  &  75.61 mW & 25\% \\
+Routing to I/O cells &   9.74 mW &  3\% \\
+\midrule
+Total                & 298.93 mW & \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
 
-Because the two paths are equally long, removing one of them alone gains almost nothing. Alpha~1 puts a
-register on each of them and a third one inside the MAC (Section~\ref{sec:alpha}).
+\vspace{14pt}
 
-\section{Resources and power}
-
-\begin{table}[h]
-\centering
-\caption{Logic elements and registers by block (fitter report), and power by block (power report).
-The power column includes the routing of the block. ``Top level'' is the logic that the fitter assigns
-to \file{corelet} itself and not to one of its blocks.}
-\label{tab:blocks}
-\begin{tabular}{@{}lrrrrr@{}}
+\begin{minipage}{\textwidth}
+\captionof{table}{Area and core dynamic power by block.}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \toprule
 Block & Logic elements & Share & Registers & Share & Dynamic power \\
 \midrule
@@ -134,44 +127,13 @@ Top level of \file{corelet}                        & 1,409 &  8\% &     0 &  0\%
 \midrule
 Total                                              & 17,325 &      & 12,099 &     &          \\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{tabular*}
+\tnote{Block power includes the routing of the block. Both FIFOs are built from registers and use no memory block.
+The multipliers (4$\times$4 bits) use no embedded multiplier.}
+\end{minipage}
 
-\begin{table}[h]
-\centering
-\caption{Power at 125\,MHz with a 20\% input toggle rate. Quartus rates the confidence of this estimate as
-low, because no toggle rates from simulation were given.}
-\label{tab:power}
-\begin{tabular}{@{}lr@{\hspace{2.2em}}lr@{}}
-\toprule
-\multicolumn{2}{@{}l}{Total thermal power} & \multicolumn{2}{l@{}}{Core dynamic power by cell type} \\
-\midrule
-Core dynamic & 298.93 mW & Register cells        & 108.80 mW \\
-Core static  & 120.34 mW & Clock network         & 104.78 mW \\
-I/O          & 200.12 mW & Combinational cells   &  75.61 mW \\
-             &           & Routing to I/O cells  &   9.74 mW \\
-\midrule
-Total        & 619.40 mW & Total                 & 298.93 mW \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{itemize}
-\item The two FIFOs hold 70\% of the logic elements and 87\% of the registers. They are built from registers
-      with a 64:1 read mux and use no memory blocks.
-\item The design uses no embedded multiplier: the 64 multipliers are 4$\times$4 bits and are built from logic
-      elements.
-\item Registers and the clock network take 71\% of the core dynamic power, and 87\% of the registers are
-      in the two FIFOs. The I/O power comes from mapping all 455 ports to pins.
-\end{itemize}
-
-\section{Beyond the vanilla version}
-\label{sec:alpha}
-
-Alpha~1 (pipelining, \file{Part3\_Alphas/alpha1}) adds three optional pipeline registers to the same RTL.
-With all three switched on, the same flow with a 5.250\,ns constraint gives 192.83\,MHz at the slow
-1.2\,V 100\,$^\circ$C corner (setup slack $+0.064$\,ns), 17,735 logic elements, 12,839 registers and
-414.23\,mW of core dynamic power at 190.5\,MHz. With the three parameters at their default of 0, no
-register is generated, and the design is the one reported above.
+\vfill
+{\footnotesize Reports: \file{Part1\_Vanilla/hardware/quartus/output\_files/}. Quartus rates the power estimate as low
+confidence, because no toggle rates from simulation were given.}
 
 \end{document}

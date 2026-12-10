@@ -30,7 +30,7 @@ irun                                   # vvp compiled
 
 ## Development tree (original layout)
 
-The folders `hardware/`, `software/`, `part2/`, `alpha3/` to `alpha6/`, `docs/` and `figs/` are the layout the team worked in. They stay here until every part has been moved into the folders above.
+The folders `hardware/`, `software/`, `part2/`, `alpha3/` to `alpha6/` and `figs/` are the layout the team worked in. They stay here until every part has been moved into the folders above.
 
 Index of the development tree: every number below is taken from the linked doc (run the command to reproduce):
 

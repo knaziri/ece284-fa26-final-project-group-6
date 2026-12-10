@@ -263,15 +263,91 @@ on test accuracy, the RTL runs cover only 8 images, and only one layer is evalua
 
 \subsection{Alpha 4: Tiling}
 \label{sec:alpha4}
-\pending
+% Numbers: Part3_Alphas/alpha4 (README, core_tb.v output, dump_layer29.py).
+
+\paragraph{Idea.}
+Part 1 fits the array by \emph{squeezing} one layer to $8\to8$. Alpha 4 removes that restriction: it
+maps an arbitrary $C_\text{in}\times C_\text{out}$ $3\times3$ convolution onto the same, unmodified
+$8\times8$ array by tiling the channel dimension. $T_i=\lceil C_\text{in}/8\rceil$ input tiles have
+their nine-$kij$ partial sums folded into a running PMEM accumulator, so PMEM use is bounded
+regardless of $C_\text{in}$; $T_o=\lceil C_\text{out}/8\rceil$ output tiles each reload their
+$8\times8$ weights. Only the testbench control sequence and a NumPy golden are new, so this is pure
+mapping on the Part 1 RTL. Alpha 4 was in progress at the poster session.
+
+\paragraph{Result.}
+The representative check is a $16\to16$ layer ($T_i=2$, $T_o=2$), which exercises both input and
+output tiling; the raw accumulator and the ReLU output are both bit-exact in 8{,}104 cycles. The same
+controller and golden verify $8\times8$, $16\times16$, $20\times12$ (channels not a multiple of 8,
+zero-padded) and $32\times32$, all with zero errors. The real VGG16 \texttt{features[29]} $8\to512$
+layer ($T_i=1$, $T_o=64$, 576 array runs) is bit-exact across all 64 output tiles, and the integer
+convolution matches \texttt{torch.nn.functional.conv2d} to a maximum error of $2.3\times10^{-5}$. The
+16-bit PMEM accumulator bounds $T_i$ (a deeper reduction needs a wider psum width, which the generator
+checks before emitting stimulus). FPGA Fmax, area and power are those of Part 1, because the mapped
+\file{corelet} is byte-for-byte unchanged.
 
 \subsection{Alpha 5: Compressed Activation Memory}
 \label{sec:alpha5}
-\pending
+% Numbers: Part3_Alphas/alpha5 (README, core_tb.v output, gen_fine.py stats).
+
+\paragraph{Idea.}
+At the poster the professor asked what happens when sparsity is finer than a whole 8-channel vector,
+and how the rest of memory is handled. Alpha 5 stores each real \texttt{features[27]} activation vector
+as only its non-zero 2-channel groups plus a 4-bit bitmap, and does not store the zero padding border
+at all. A synthesizable decompressor walks the $(r,c)$ positions, regenerates the padding from address
+logic, and for each real position pops the masked groups from a two-word buffer with a small mux,
+rebuilding the exact uncompressed vector one per cycle before L0. \file{corelet} and every array, FIFO
+and SRAM module are reused unmodified; only a thin wrapper and the decompressor are new. Alpha 5 was
+added after the poster session.
+
+\paragraph{Result.}
+On CIFAR-10 test image 0 of the grp-2 group-lasso trained model (\file{finetune\_gl2.py}, a 2-channel
+extension of Alpha 3), 92.2\% of the 2-channel groups are zero, so the layer stores 4 words (2 mask +
+2 data) instead of the 16 a padding-free design stores, a 75\% smaller activation footprint; over the
+full test set the grp-2 model averages 77\%. The decompressed path is bit-exact: all 324 psum words
+and 16 ReLU outputs match the uncompressed golden. On the untrained model only 22.1\% of groups are
+zero, so the saving comes from the group-lasso model, not the decompressor alone. The decompressor
+holds the mask stream in registers and is sized for the 16 real positions of \texttt{features[27]}; a
+larger feature map would need a wider mask buffer or a streaming reload. Only the activation path is
+compressed; weights load as in Part 1.
 
 \subsection{Alpha 6: Reconfigurable WS/OS Array}
 \label{sec:alpha6}
-\pending
+% Numbers: Part3_Alphas/alpha6 (README, PLAN.md, core_tb.v output).
+
+\paragraph{Idea.}
+One $8\times8$ array with a runtime \texttt{mode} input reconfigures between weight-stationary (WS) and
+output-stationary (OS); both modes share the same mapped core. WS is the verbatim Part 1 path. In OS
+each PE holds one output's accumulator (rows are output positions, columns are output channels); the
+activation and weight streams enter the west and north edges through skew buffers so that $a[r][k]$ and
+$w[k][c]$ meet at PE $[r][c]$ on the same cycle, the whole contraction $K=C_\text{in}\cdot9$ reduces
+inside the array, and a drain phase shifts the accumulators out to the same SFU for ReLU. Alpha 6 was
+added after the poster session.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\texttt{features[29]} $8\to512$ & WS & OS \\
+\midrule
+PSUM traffic (PMEM words) & 35{,}072 & \textbf{1{,}024} \\
+Total cycles & 135{,}116 & \textbf{20{,}617} \\
+\bottomrule
+\end{tabular}
+\caption{One reconfigurable core on \texttt{features[29]}. OS reduces each output inside the array, so
+PMEM sees it once; WS spills and re-reads every $kij$ partial.}
+\label{tab:alpha6}
+\end{table}
+
+\paragraph{Result.}
+A single simulation runs both modes on the same \texttt{features[27]} layer: WS reproduces Part 1
+bit-exact in 2{,}078 cycles, and OS is bit-exact on the same 16 outputs. OS's architectural advantage
+is PSUM traffic, about one PMEM word per output versus WS's per-$kij$ spill and re-read; on
+\texttt{features[29]} that is $1{,}024$ versus $35{,}072$ words (Table~\ref{tab:alpha6}), and OS also
+finishes in far fewer cycles when the contraction is small. OS costs a host-side im2col of the
+activations (about four times the native activation words) and a second weight read port, and it
+re-streams weights per output-position tile. WS's structural advantage is weight reuse and native
+activation storage, which wins for a large spatial map with few channels.
 
 % =====================================================================
 \section{Conclusion}

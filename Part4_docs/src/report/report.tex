@@ -1,0 +1,224 @@
+% ECE 284 FA26 final report, Team Group6. ACL template, 6 pages maximum.
+%
+% Build:  pdflatex report && bibtex report && pdflatex report && pdflatex report
+% (or upload this folder to Overleaf). acl.sty and acl_natbib.bst are the official
+% ACL style files (https://github.com/acl-org/acl-style-files).
+%
+% Status: Sections 5 (FPGA Mapping) and 7.1 (Alpha 1: Pipelining) are written.
+% Every other section is a heading with a \pending marker for its author.
+\documentclass[11pt]{article}
+
+% [review] anonymous, [preprint] names + page numbers, [final] names, no page numbers
+\usepackage[preprint]{acl}
+
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+% Marker for a section that is not written yet. Remove each one as the section is filled in.
+\newcommand{\pending}{\textcolor{red}{\textit{To be written.}}}
+\newcommand{\file}[1]{\texttt{#1}}
+
+\title{VGGNet on a 2D Systolic Array with Differential Video-Frame Processing \\[0.4em]
+  {\normalfont\large UC San Diego ECE 284 FA26 Final Project, Team Group6}}
+
+\author{
+  Emir Bayer \quad Kavon Naziri \quad Orion Locke \quad Suyu Chen \quad Xu Lu \quad Yi Sun \quad Yusuf Baran \\
+  UC San Diego
+}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+\pending
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+\pending
+
+% =====================================================================
+\section{Quantization-Aware Training}
+\label{sec:qat}
+% Part 1, Step 1: 4-bit VGG16, squeezed 8x8 layer, accuracy, psum_recovered error.
+\pending
+
+% =====================================================================
+\section{Hardware Architecture}
+\label{sec:hw}
+% Part 1, Steps 2 and 3.
+\subsection{Core and Corelet}
+\pending
+\subsection{Control Sequence}
+\pending
+
+% =====================================================================
+\section{Verification}
+\label{sec:verif}
+% Part 1, Step 4.
+\pending
+
+% =====================================================================
+\section{FPGA Mapping}
+\label{sec:fpga}
+% Part 1, Step 5. Numbers: Part1_Vanilla/hardware/quartus/output_files/.
+
+We map \file{corelet} (L0 FIFO, 8$\times$8 MAC array, output FIFO and special function unit) to a
+Cyclone IV GX EP4CGX150DF31I7AD with Quartus Prime 19.1. The two SRAMs stay outside the mapped design.
+The clock constraint is 8.000\,ns, and it is met at every corner. Power is a vectorless estimate with a
+20\% input toggle rate at this 125\,MHz clock. Table~\ref{tab:fpga} lists the result.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Parameter & Value \\
+\midrule
+Fmax & 127.57 MHz \\
+Switching activity & 20\% \\
+PVT corner & ss, 1.2 V, 100 $^\circ$C \\
+Thermal dynamic power & 298.93 mW \\
+Total logic elements & 17,325 \\
+Total registers & 12,099 \\
+Total operations & $8 \times 8 \times 2 = 128$ \\
+\midrule
+GOPs/s ($128 \times$ Fmax) & 16.33 \\
+TOPs/W (GOPs/s $\div$ mW) & 0.0546 \\
+\bottomrule
+\end{tabular}
+\caption{Cyclone IV mapping of the vanilla design.}
+\label{tab:fpga}
+\end{table}
+
+\paragraph{Timing.}
+Two paths limit the clock, and they are almost equally long. The first one (7.84\,ns) goes from the
+read pointer of an L0 FIFO through its 64:1 read mux to the input register of the first tile. The
+second one (7.80\,ns) is in the bottom row of the array: multiply, add, and write into the output FIFO
+in one cycle.
+
+\paragraph{Area and power.}
+Both FIFOs are built from registers and use no memory blocks. Together they hold 70\% of the logic
+elements and 87\% of the registers. The MAC array takes 21\% of the logic elements, and its 4$\times$4
+multipliers use no embedded multiplier. Registers and the clock network draw 71\% of the core dynamic
+power. The total power is 619.40\,mW: 298.93\,mW core dynamic, 120.34\,mW core static and 200.12\,mW
+I/O, because all 455 ports of \file{corelet} are mapped to pins.
+
+% =====================================================================
+\section{Differential Video-Frame Processing}
+\label{sec:part2}
+% Part 2.
+\subsection{Method}
+\pending
+\subsection{Hardware Changes}
+\pending
+\subsection{Results and Analysis}
+\pending
+
+% =====================================================================
+\section{+Alpha}
+\label{sec:alpha}
+
+\subsection{Alpha 1: Pipelining}
+\label{sec:alpha1}
+% Numbers: Part3_Alphas/alpha1 (README, hardware/quartus/output_files, core_tb.v output).
+
+\paragraph{Idea.}
+Each critical path of Section~\ref{sec:fpga} does too much in one cycle. Because the two paths are
+equally long, both must be cut. We add three pipeline registers (Figure~\ref{fig:alpha1}): R1 after the
+L0 read mux, R2 between the multiplier and the adder of every MAC tile, and R3 between the array output
+and the output FIFO. We chose each cut from the timing report of the previous step. Each register is a
+parameter of \file{corelet} with a default of 0, which gives the vanilla design.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/alpha1_pipeline_stages.png}
+\caption{The three pipeline registers and the path lengths before and after.}
+\label{fig:alpha1}
+\end{figure}
+
+\paragraph{Correctness.}
+R1 delays the data together with its \file{load} and \file{execute} flags. R2 delays every row by the
+same cycle, so the partial sum from the row above still meets the product of the same input, and the
+valid flag is delayed with it. R3 registers the partial sum together with its write enable. The array
+is therefore three cycles later in total and not one cycle per row: 54 cycles instead of 51 for the 36
+inputs of one kernel position. The control sequence of the testbench does not change. With the
+registers on, all 324 partial sums and all 16 outputs match, and so do all 8 on/off combinations.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Vanilla & Pipelined \\
+\midrule
+Fmax (MHz) & 127.57 & \textbf{192.83} \\
+Clock constraint (ns) & 8.00 & 5.25 \\
+GOPs/s & 16.33 & 24.68 \\
+Thermal dynamic power (mW) & 298.93 & 414.23 \\
+TOPs/W & 0.0546 & 0.0596 \\
+Logic elements & 17,325 & 17,735 \\
+Registers & 12,099 & 12,839 \\
+Array latency (cycles) & 51 & 54 \\
+\bottomrule
+\end{tabular}
+\caption{Vanilla and pipelined design at the slow 1.2\,V 100\,$^\circ$C corner. Power is estimated at
+the clock constraint of each design.}
+\label{tab:alpha1}
+\end{table}
+
+\paragraph{Result.}
+Fmax rises in three steps: 130.91\,MHz with R1 alone ($+3\%$, the second path remains), 147.82\,MHz
+with R1 and R3 ($+16\%$, the limit moves to the multiply and add inside the tiles), and 192.83\,MHz
+with all three ($+51\%$). Table~\ref{tab:alpha1} compares the two end points. Throughput grows by 51\%
+for 2.4\% more logic elements and 6.1\% more registers. Dynamic power grows less than the clock
+frequency, so TOPs/W improves by 9\%. The critical path of the pipelined design (5.19\,ns) is the read
+mux of the L0 FIFO, so a further gain needs a different FIFO and not more registers in the array.
+
+\subsection{Alpha 2: Sparsity-Aware Acceleration}
+\label{sec:alpha2}
+\pending
+
+\subsection{Alpha 3: Sparsity-Aware Training}
+\label{sec:alpha3}
+\pending
+
+\subsection{Alpha 4: Tiling}
+\label{sec:alpha4}
+\pending
+
+\subsection{Alpha 5: Compressed Activation Memory}
+\label{sec:alpha5}
+\pending
+
+\subsection{Alpha 6: Reconfigurable WS/OS Array}
+\label{sec:alpha6}
+\pending
+
+% =====================================================================
+\section{Work Added After the Poster Session}
+\label{sec:after}
+% The course requires that anything added after the poster session is named here explicitly.
+\pending
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+\pending
+
+% The two entries in custom.bib are the references of the poster. Replace \nocite{*}
+% with \citep / \citet in the text once the introduction is written.
+\nocite{*}
+\bibliography{custom}
+
+\end{document}

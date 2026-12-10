@@ -1,0 +1,177 @@
+% FPGA report (Project Part 1, Step 5). Build: pdflatex fpga_report.tex (twice).
+% Every number is taken from the Quartus reports in
+% Part1_Vanilla/hardware/quartus/output_files/ (corelet.sta.rpt, corelet.fit.rpt, corelet.pow.rpt).
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{mathptmx}
+\usepackage[scaled=0.82]{inconsolata}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries FPGA Mapping Report: 8$\times$8 Systolic Array (Vanilla)}\\[4pt]
+{\large ECE 284 FA26 Final Project, Part 1 Step 5 \quad\textbullet\quad Team Group6}\\[3pt]
+{\small Emir Bayer, Kavon Naziri, Orion Locke, Suyu Chen, Xu Lu, Yi Sun, Yusuf Baran}
+\end{center}
+\vspace{-2pt}
+\hrule
+\vspace{4pt}
+
+\section{Design and flow}
+
+The mapped design is \file{corelet.v}: the L0 FIFO, the 8$\times$8 weight-stationary MAC array (4-bit signed
+weights, 4-bit unsigned activations, 16-bit partial sums), the output FIFO and the special function unit
+(accumulation and ReLU). The two SRAMs of \file{core.v} are outside \file{corelet.v} and are not mapped.
+
+\begin{itemize}
+\item \textbf{Device and tool:} Cyclone IV GX EP4CGX150DF31I7AD, Quartus Prime 19.1 Lite (build 670).
+\item \textbf{Steps:} analysis and synthesis, place and route, timing analysis and power analysis, all with the
+      default settings of the tool. All 455 ports of \file{corelet} are real pins (90\% of the 508 user pins).
+\item \textbf{Clock constraint:} one clock \file{clk} with a period of 8.000\,ns (125\,MHz). The constraint is
+      met at every corner. Fmax is read from the ``Slow 1200mV 100C Model'' panel of the timing report.
+\item \textbf{Power:} vectorless estimation with a 20\% toggle rate on the input pins, analysed at the
+      125\,MHz clock of the constraint. No simulation activity file was used.
+\item \textbf{Reproduce:} in \file{Part1\_Vanilla/hardware/quartus}, run \file{quartus\_sh -t setup.tcl} and then
+      \file{quartus\_sh -{}-flow compile corelet}. The reports of our run are in \file{output\_files/} there.
+\end{itemize}
+
+\section{Result}
+
+\begin{table}[h]
+\centering
+\caption{Cyclone IV FPGA mapping of the vanilla version.}
+\label{tab:main}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Parameter & Value \\
+\midrule
+Fmax & 127.57 MHz \\
+Switching activity (input toggle rate) & 20\% \\
+PVT corner & ss, 1.2 V, 100 $^\circ$C \\
+Thermal dynamic power & 298.93 mW \\
+Total logic elements & 17,325 \\
+Total registers & 12,099 \\
+Total operations per cycle & $8 \times 8 \times 2 = 128$ \\
+\midrule
+GOPs/s & 16.33 \\
+TOPs/W & 0.0546 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Total operations:} 64 MAC units, each with one multiplication and one addition per cycle.
+\item \textbf{GOPs/s} $=$ total operations $\times$ Fmax $= 128 \times 127.57$\,MHz $= 16.33$\,GOPs/s.
+\item \textbf{TOPs/W} $=$ GOPs/s $\div$ thermal dynamic power in mW $= 16.33 \div 298.93 = 0.0546$\,TOPs/W.
+\item \textbf{Thermal dynamic power} is the ``Core Dynamic Thermal Power Dissipation'' of the power report.
+      It was estimated at the 125\,MHz constraint, which is 2\% below Fmax.
+\end{itemize}
+
+\section{Timing}
+
+\begin{table}[h]
+\centering
+\caption{Timing at the 8.000\,ns constraint.}
+\label{tab:timing}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Corner & Fmax & Setup slack & Hold slack \\
+\midrule
+Slow, 1.2 V, 100 $^\circ$C & 127.57 MHz & $+0.161$ ns & $+0.381$ ns \\
+Slow, 1.2 V, $-40$ $^\circ$C & 140.61 MHz & $+0.888$ ns & $+0.314$ ns \\
+Fast, 1.2 V, $-40$ $^\circ$C &            & $+4.211$ ns & $+0.162$ ns \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two paths limit the clock, and both are about 7.8\,ns long:
+
+\begin{enumerate}
+\item \textbf{7.84\,ns:} read pointer of an L0 row FIFO $\rightarrow$ 64:1 read mux $\rightarrow$ input
+      register of the first tile in the row.
+\item \textbf{7.80\,ns:} weight register of a bottom-row tile $\rightarrow$ multiplier $\rightarrow$ adder
+      $\rightarrow$ data register of the output FIFO.
+\end{enumerate}
+
+Because the two paths are equally long, removing one of them alone gains almost nothing. Alpha~1 puts a
+register on each of them and a third one inside the MAC (Section~\ref{sec:alpha}).
+
+\section{Resources and power}
+
+\begin{table}[h]
+\centering
+\caption{Logic elements and registers by block (fitter report), and power by block (power report).
+The power column includes the routing of the block. ``Top level'' is the logic that the fitter assigns
+to \file{corelet} itself and not to one of its blocks.}
+\label{tab:blocks}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Block & Logic elements & Share & Registers & Share & Dynamic power \\
+\midrule
+Output FIFO (8 $\times$ 64 words $\times$ 16 bits) & 8,955 & 52\% & 8,305 & 69\% & 59.74 mW \\
+MAC array (64 tiles)                               & 3,637 & 21\% & 1,497 & 12\% & 58.48 mW \\
+L0 FIFO (8 $\times$ 64 words $\times$ 4 bits)      & 3,216 & 19\% & 2,168 & 18\% & 28.17 mW \\
+Special function unit                              &   260 &  2\% &   129 &  1\% &  6.52 mW \\
+Top level of \file{corelet}                        & 1,409 &  8\% &     0 &  0\% &          \\
+\midrule
+Total                                              & 17,325 &      & 12,099 &     &          \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Power at 125\,MHz with a 20\% input toggle rate. Quartus rates the confidence of this estimate as
+low, because no toggle rates from simulation were given.}
+\label{tab:power}
+\begin{tabular}{@{}lr@{\hspace{2.2em}}lr@{}}
+\toprule
+\multicolumn{2}{@{}l}{Total thermal power} & \multicolumn{2}{l@{}}{Core dynamic power by cell type} \\
+\midrule
+Core dynamic & 298.93 mW & Register cells        & 108.80 mW \\
+Core static  & 120.34 mW & Clock network         & 104.78 mW \\
+I/O          & 200.12 mW & Combinational cells   &  75.61 mW \\
+             &           & Routing to I/O cells  &   9.74 mW \\
+\midrule
+Total        & 619.40 mW & Total                 & 298.93 mW \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item The two FIFOs hold 70\% of the logic elements and 87\% of the registers. They are built from registers
+      with a 64:1 read mux and use no memory blocks.
+\item The design uses no embedded multiplier: the 64 multipliers are 4$\times$4 bits and are built from logic
+      elements.
+\item Registers and the clock network take 71\% of the core dynamic power, and 87\% of the registers are
+      in the two FIFOs. The I/O power comes from mapping all 455 ports to pins.
+\end{itemize}
+
+\section{Beyond the vanilla version}
+\label{sec:alpha}
+
+Alpha~1 (pipelining, \file{Part3\_Alphas/alpha1}) adds three optional pipeline registers to the same RTL.
+With all three switched on, the same flow with a 5.250\,ns constraint gives 192.83\,MHz at the slow
+1.2\,V 100\,$^\circ$C corner (setup slack $+0.064$\,ns), 17,735 logic elements, 12,839 registers and
+414.23\,mW of core dynamic power at 190.5\,MHz. With the three parameters at their default of 0, no
+register is generated, and the design is the one reported above.
+
+\end{document}

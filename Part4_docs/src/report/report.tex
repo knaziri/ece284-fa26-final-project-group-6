@@ -73,10 +73,10 @@
 \label{sec:fpga}
 % Part 1, Step 5. Numbers: Part1_Vanilla/hardware/quartus/output_files/.
 
-We map \file{corelet} (L0 FIFO, 8$\times$8 MAC array, output FIFO and special function unit) to a
-Cyclone IV GX EP4CGX150DF31I7AD with Quartus Prime 19.1. The two SRAMs stay outside the mapped design.
-The clock constraint is 8.000\,ns, and it is met at every corner. Power is a vectorless estimate with a
-20\% input toggle rate at this 125\,MHz clock. Table~\ref{tab:fpga} lists the result.
+We map \file{corelet} (L0 FIFO, MAC array, output FIFO and special function unit) to a Cyclone IV GX
+device with Quartus Prime; the SRAMs stay outside. The clock constraint is met at every corner, and
+power is a vectorless estimate at that clock. Table~\ref{tab:fpga} lists the result; the FPGA report
+gives the full breakdown.
 
 \begin{table}[t]
 \centering
@@ -102,17 +102,13 @@ TOPs/W (GOPs/s $\div$ mW) & 0.0546 \\
 \end{table}
 
 \paragraph{Timing.}
-Two paths limit the clock, and they are almost equally long. The first one (7.84\,ns) goes from the
-read pointer of an L0 FIFO through its 64:1 read mux to the input register of the first tile. The
-second one (7.80\,ns) is in the bottom row of the array: multiply, add, and write into the output FIFO
-in one cycle.
+Two almost equally long paths limit the clock: the L0 FIFO read mux into the first tile, and the
+multiply, add and output FIFO write of the bottom row in one cycle.
 
 \paragraph{Area and power.}
-Both FIFOs are built from registers and use no memory blocks. Together they hold 70\% of the logic
-elements and 87\% of the registers. The MAC array takes 21\% of the logic elements, and its 4$\times$4
-multipliers use no embedded multiplier. Registers and the clock network draw 71\% of the core dynamic
-power. The total power is 619.40\,mW: 298.93\,mW core dynamic, 120.34\,mW core static and 200.12\,mW
-I/O, because all 455 ports of \file{corelet} are mapped to pins.
+Both FIFOs are built from registers and hold most of the logic and almost all of the registers.
+Registers and the clock network draw most of the core dynamic power. I/O power is large because every
+port of \file{corelet} is mapped to a pin.
 
 % =====================================================================
 \section{Differential Video-Frame Processing}

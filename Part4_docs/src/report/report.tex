@@ -4,7 +4,8 @@
 % (or upload this folder to Overleaf). acl.sty and acl_natbib.bst are the official
 % ACL style files (https://github.com/acl-org/acl-style-files).
 %
-% Status: Sections 5 (FPGA Mapping) and 7.1 (Alpha 1: Pipelining) are written.
+% Status: Sections 5 (FPGA Mapping), 6 (Differential Video-Frame Processing), 7.1 (Alpha 1: Pipelining)
+% and 7.3 (Alpha 3: Sparsity-Aware Training) are written.
 % Every other section is a heading with a \pending marker for its author.
 \documentclass[11pt]{article}
 
@@ -115,11 +116,46 @@ port of \file{corelet} is mapped to a pin.
 \label{sec:part2}
 % Part 2.
 \subsection{Method}
-\pending
+Convolution is linear, so for frames $X_0$--$X_3$ ($8\times16\times16$, unsigned 8-bit) and the Part 1 weights $W$,
+$Y_i = Y_0 + W\,\Delta X_i$ with $\Delta X_i = X_i - X_0$. The $4\times4$-bit PEs compute the reference frame in two
+passes, $Y_0 = 16\,(W X_0^{\text{hi}}) + W X_0^{\text{lo}}$; each $\Delta X_i$ fits in signed 4 bits and takes one pass.
+Each weight set therefore needs 5 passes instead of 8, with $W$ loaded once per kernel position and kept for all five.
+The differences are computed on the host in Python, and the testbench writes them to the activation SRAM as the host would.
+
 \subsection{Hardware Changes}
-\pending
+Each MAC gets a mode signal that zero-extends the 4-bit activation for the nibbles of $X_0$ and sign-extends it for
+$\Delta X_i$. The SFU accumulator is widened to 24 bits ($Y_0$ needs 19), and a shift input adds the partial sum
+shifted left by 4 bits for the high-nibble pass. $Y_0$ is accumulated from 18 reads and stored back in the psum SRAM;
+each $Y_i$ starts from the stored $Y_0$ and adds the 9 partial sums of $\Delta X_i$. The SRAMs are enlarged for the
+extra frames and outputs, and 7 new instruction bits set the mode, the shift and the upper addresses. With these bits
+at zero, the design behaves as in Part 1.
+
 \subsection{Results and Analysis}
-\pending
+A Python integer model, checked against PyTorch, generates the input files and the expected outputs. In simulation all
+14,580 partial sums and all 1,024 outputs of $Y_0$--$Y_3$ match, for both methods. Every $\Delta X_i$ lies in
+$[-7, 7]$, so no value saturates at 4 bits, and the maximum error and MSE against $W X_i$ computed with the full 8-bit
+$X_i$ are 0 for all three frames.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & Conventional & Differential & Ratio \\
+\midrule
+Passes & 8 & 5 & 1.60 \\
+Array cycles & 81,162 & 50,868 & 1.60 \\
+SFU cycles & 21,504 & 15,360 & 1.40 \\
+Total cycles & 105,356 & 67,946 & 1.55 \\
+\bottomrule
+\end{tabular}
+\caption{Simulated cycles of the two methods. The total also includes host writes and reset.}
+\label{tab:p2}
+\end{table}
+
+Table~\ref{tab:p2} shows the cycle counts. Array cycles fall by exactly the pass ratio. The SFU gains less, because
+each $Y_i$ needs one extra read for $Y_0$, so the total speed-up is 1.55. The cost is $3\times2048$ subtractions on the
+host, and the method stays exact only while the frame differences fit in 4 bits.
 
 % =====================================================================
 \section{+Alpha}
@@ -183,7 +219,47 @@ the read mux of the L0 FIFO.
 
 \subsection{Alpha 3: Sparsity-Aware Training}
 \label{sec:alpha3}
-\pending
+% Numbers: Part3_Alphas/alpha3 (README, core_tb.v output, run_hw.py and summarize.py output).
+
+\paragraph{Motivation.}
+Alpha 2 skips an activation vector, the 8 channels of one input pixel that the array processes in one cycle, only if all 8 channels are zero.
+In the original model, 52.8\% of the non-padding input values of the 8-channel layer are zero over the test set, but only
+2.7\% of the non-padding vectors are all-zero, so in every simulation Alpha 2 skips only the zero padding.
+
+\paragraph{Method.}
+We add a group-lasso term to the cost function that treats each pixel's 8-channel vector $x_p$ as one group:
+$L = L_{CE} + \lambda\sum_{p}\lVert x_p\rVert_2$. Its gradient has unit norm per group, so the 8 channels shrink
+together, and the preceding ReLU and the 4-bit quantizer make whole vectors exactly zero. We fine-tune the Part 1
+model for 30 epochs per $\lambda$ and run each model on the unchanged Alpha 1+2 RTL with test images 0--7, where all outputs
+match the reference.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Alpha 1+2 & + Alpha 3 \\
+\midrule
+$\lambda$ & 0 & 0.01 \\
+Accuracy & 91.91\% & 90.77\% \\
+All-zero vectors & 2.7\% & 59.3\% \\
+Cycles & 1,451 & 1,164 \\
+SRAM accesses & 408 & 204 \\
+Active MACs & 4,304 & 678 \\
+\bottomrule
+\end{tabular}
+\caption{Alpha 3 results. Accuracy in FP32 on the full test set. Hardware
+numbers are averages over test images 0--7.}
+\label{tab:alpha3}
+\end{table}
+
+\paragraph{Results.}
+We sweep $\lambda$ from 0.001 to 0.03; $\lambda = 0.01$ is the largest value that keeps accuracy above 90\%
+(Table~\ref{tab:alpha3}). Without any RTL change it cuts cycles by 20\%, SRAM accesses by 50\% and active MACs by
+84\%. At the Alpha 1 clock of 192.83\,MHz the layer takes 6.04\,$\mu$s, 2.70 times faster than the vanilla design. Cycles fall less
+than MACs because about a third of them, spent on weight loading, per-kernel reset and array drain, do not depend on sparsity,
+which limits the cycle reduction to about 35\%. The cost is 1.1 points of accuracy. The study has three limits: $\lambda$ was chosen
+on test accuracy, the RTL runs cover only 8 images, and only one layer is evaluated.
 
 \subsection{Alpha 4: Tiling}
 \label{sec:alpha4}

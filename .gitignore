@@ -47,3 +47,7 @@ Part*/**/quartus/output_files/*.smsg
 Part*/**/quartus/output_files/*.asm.rpt
 Part*/**/quartus/output_files/*.flow.rpt
 Part*/**/quartus/output_files/*.map.rpt
+Part3_Alphas/alpha3/software/data/
+Part3_Alphas/alpha3/software/result/
+Part3_Alphas/alpha3/hardware/runs/
+/part2/

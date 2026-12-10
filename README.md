@@ -11,13 +11,13 @@ Everything to be graded is in these four folders. Each one has a README with the
 |---|---|---|
 | [`Part1_Vanilla/`](Part1_Vanilla/README.md) | Part 1, Steps 1 to 4: `software/` (training notebook, PDF export, model files) and `hardware/` (`verilog/`, `sim/`) | In place |
 | [`Part2_Diff_Processing/`](Part2_Diff_Processing/README.md) | Part 2: `verilog/` and `sim/` | In place |
-| [`Part3_Alphas/`](Part3_Alphas/README.md) | Part 1, Step 6: one folder per alpha | `alpha1/` in place, `alpha2/` to `alpha6/` not moved yet |
+| [`Part3_Alphas/`](Part3_Alphas/README.md) | Part 1, Step 6: one folder per alpha | `alpha1/` and `alpha3/` in place, `alpha2/` and `alpha4/` to `alpha6/` not moved yet |
 | [`Part4_docs/`](Part4_docs/README.md) | FPGA report, poster, progress report, final report | Final report not finished (draft in `Part4_docs/src/report/`) |
 
 Every hardware folder runs on its own, from its `sim/` folder, with no other flags:
 
 ```
-cd Part1_Vanilla/hardware/sim          # or Part2_Diff_Processing/sim, Part3_Alphas/alpha1/hardware/sim
+cd Part1_Vanilla/hardware/sim          # or Part2_Diff_Processing/sim, Part3_Alphas/alpha1/hardware/sim, Part3_Alphas/alpha3/hardware/sim
 iveri filelist                         # iverilog -o compiled -c filelist
 irun                                   # vvp compiled
 ```
@@ -27,6 +27,7 @@ irun                                   # vvp compiled
 | `Part1_Vanilla/hardware/sim` | 324 of 324 psum words and 16 of 16 outputs matched, 2,078 cycles, no error |
 | `Part2_Diff_Processing/sim` | Both methods in one run, Y0 to Y3 matched in each. Differential: 5 passes, 67,946 cycles. Conventional: 8 passes, 105,356 cycles (1.55x). No error. The run takes about 10 minutes |
 | `Part3_Alphas/alpha1/hardware/sim` | Same checks with the three pipeline registers on, array latency 54 cycles (51 without), no error |
+| `Part3_Alphas/alpha3/hardware/sim` | Alpha 1 + 2 design on the Alpha 3 model (λ = 1e-2), test image 0: 8 of 36 vectors non-zero, psums and 16/16 outputs matched, 1,197 cycles (1,451 with the original model), no error |
 
 ## Development tree (original layout)
 

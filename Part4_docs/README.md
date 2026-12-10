@@ -13,7 +13,7 @@ Reports and poster of Group 6.
 
 `src/report/` holds the LaTeX source of the final report in the ACL template (6 pages maximum).
 
-- Written: Section 5 (FPGA Mapping) and Section 7.1 (Alpha 1: Pipelining). Together they take less than one page.
+- Written: Section 5 (FPGA Mapping), Section 6 (Differential Video-Frame Processing), Section 7.1 (Alpha 1: Pipelining) and Section 7.3 (Alpha 3: Sparsity-Aware Training). Sections 6 and 7.3 take about half a page each.
 - Every other section is a heading with a red "To be written." marker (`\pending` in `report.tex`). Remove each marker when the section is filled in.
 
 Build, from `src/report/`:

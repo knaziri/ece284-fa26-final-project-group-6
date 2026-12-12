@@ -4,8 +4,8 @@
 % (or upload this folder to Overleaf). acl.sty and acl_natbib.bst are the official
 % ACL style files (https://github.com/acl-org/acl-style-files).
 %
-% Status: Sections 5 (FPGA Mapping), 6 (Differential Video-Frame Processing), 7.1 (Alpha 1: Pipelining)
-% and 7.3 (Alpha 3: Sparsity-Aware Training) are written.
+% Status: Sections 2 (Quantization-Aware Training), 5 (FPGA Mapping), 6 (Differential Video-Frame
+% Processing), 7.1 (Alpha 1), and 7.3 to 7.6 (Alphas 3 to 6) are written.
 % Every other section is a heading with a \pending marker for its author.
 \documentclass[11pt]{article}
 
@@ -51,8 +51,68 @@
 % =====================================================================
 \section{Quantization-Aware Training}
 \label{sec:qat}
-% Part 1, Step 1: 4-bit VGG16, squeezed 8x8 layer, accuracy, psum_recovered error.
-\pending
+% Part 1, Step 1. Numbers: Part1_Vanilla/software (README, notebook PDF), release checkpoints
+% vgg16-4bit-v1 (best_prec 92.47) and vgg16-squeeze8-v1 (92.15). Figure: figs/qat_finetune.py.
+
+\paragraph{Quantization.}
+Every convolution of VGG16 is a \file{QuantConv2d}. Its weights are normalized per layer, clipped at a
+learned threshold $\alpha_w$ and quantized to signed 4-bit integers in $[-7, 7]$. Its input is clipped at
+a learned $\alpha_a$ and quantized to unsigned 4-bit integers in $[0, 15]$, with straight-through
+gradients for both. The images are not mean/std-normalized and the first layer starts at $\alpha_a = 1$,
+so the first convolution also receives unsigned 4-bit inputs. Only the classifier stays in FP32.
+
+\paragraph{Training.}
+Trained from scratch on CIFAR-10 for 200 epochs (SGD with momentum 0.9, learning rate 0.04 with cosine
+decay, weight decay $10^{-4}$, batch 128), the 4-bit model reaches 92.47\%, 1.6 points below the FP32
+model (Table~\ref{tab:qat}).
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabular}{@{}lcr@{}}
+\toprule
+Model & W/A bits & Test acc. \\
+\midrule
+VGG16 & 32/32 & 94.03\% \\
+VGG16, 4-bit & 4/4 & 92.47\% \\
+\quad + squeezed \texttt{features[27]} & 4/4 & \textbf{92.15\%} \\
+\midrule
+\multicolumn{2}{@{}l}{\texttt{psum\_recovered} max error, image 0} & $3.8\times10^{-6}$ \\
+\multicolumn{2}{@{}l}{\texttt{psum\_recovered} max error, 128 images} & $1.5\times10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\caption{CIFAR-10 test accuracy, and the error of the integer computation of the squeezed layer against
+the next layer's input.}
+\label{tab:qat}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{figs/qat_finetune.pdf}
+\caption{Test accuracy while fine-tuning the squeezed model (learning rate 0.02, cosine decay).}
+\label{fig:qat}
+\end{figure}
+
+\paragraph{Squeezed layer.}
+To map one layer onto the $8\times8$ array without tiling, we narrow \texttt{features[27]} to 8 input
+and 8 output channels and remove its batch normalization, so it computes conv $\rightarrow$ ReLU;
+\texttt{features[24]} becomes $256\to8$ and \texttt{features[29]} $8\to512$. After the third pooling
+the feature map is only $4\times4$ (36 padded inputs, 16 outputs), which keeps verification short. The
+other ten convolutions, their batch normalization and the classifier are copied from the 4-bit model,
+and the network is fine-tuned for 100 epochs. It stays above 90\% from epoch 45 and reaches 92.15\% at
+epoch 78 (Figure~\ref{fig:qat}), so the 8-channel bottleneck costs 0.3 points.
+
+\paragraph{Integer check.}
+From the integer weights $w$ and inputs $a$ of \texttt{features[27]} we compute each output as the
+array does, then rescale it,
+\[
+\text{psum\_recovered} = \mathrm{ReLU}\Big(\frac{\alpha_a}{15}\cdot\frac{\alpha_w}{7}\sum_{c,\,kij} w\,a\Big),
+\]
+summed over the 8 input channels $c$ and 9 kernel positions $kij$. We compare it with the input of
+\texttt{features[29]}, captured by a forward pre-hook. Both sides use the same quantized values, so they
+differ only by float32 rounding (with TF32 turned off): the maximum error is $3.8\times10^{-6}$ for test
+image 0 and $1.5\times10^{-5}$ over a batch of 128 images, far below the $10^{-3}$ target. The same
+integer model writes the test vectors for the RTL (Section~\ref{sec:verif}).
 
 % =====================================================================
 \section{Hardware Architecture}
